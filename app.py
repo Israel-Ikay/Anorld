@@ -56,9 +56,23 @@ def send_whatsapp(to, text):
         data = {"messaging_product": "whatsapp", "to": to, "type": "text", "text": {"body": chunk}}
         requests.post(url, headers=headers, json=data)
 
+# --- NEW: Show your chat.html website ---
 @app.route("/", methods=["GET"])
 def home():
-    return "Anorld AI v2.1.2 is LIVE on WhatsApp. Knows The World, Lives In South Africa."
+    try:
+        with open("chat.html", "r", encoding="utf-8") as f:
+            html = f.read()
+        # Inject Firebase keys from Render Environment
+        html = html.replace("__FIREBASE_API_KEY__", os.getenv("FIREBASE_API_KEY", ""))
+        html = html.replace("__FIREBASE_AUTH_DOMAIN__", os.getenv("FIREBASE_AUTH_DOMAIN", ""))
+        html = html.replace("__FIREBASE_PROJECT_ID__", os.getenv("FIREBASE_PROJECT_ID", ""))
+        html = html.replace("__FIREBASE_STORAGE_BUCKET__", os.getenv("FIREBASE_STORAGE_BUCKET", ""))
+        html = html.replace("__FIREBASE_MESSAGING_SENDER_ID__", os.getenv("FIREBASE_MESSAGING_SENDER_ID", ""))
+        html = html.replace("__FIREBASE_APP_ID__", os.getenv("FIREBASE_APP_ID", ""))
+        html = html.replace("__FIREBASE_MEASUREMENT_ID__", os.getenv("FIREBASE_MEASUREMENT_ID", ""))
+        return html
+    except FileNotFoundError:
+        return "Anorld AI v2.1.2 is LIVE on WhatsApp. Knows The World, Lives In South Africa."
 
 @app.route("/webhook", methods=["GET"])
 def verify():
@@ -89,6 +103,30 @@ def payfast_notify():
         )
         return "OK", 200
     return "Failed", 400
+
+# --- NEW: For website chat.html - accepts {message: "..."} ---
+@app.route("/api/chat", methods=["POST"])
+def api_chat():
+    data = request.json or {}
+    # Support both formats: {message} from website, {text} from old code
+    text = data.get("message") or data.get("text") or ""
+    phone = data.get("phone") or "web-guest"
+    if not text:
+        return jsonify({"reply": "Type something first."})
+    user = get_user(phone)
+    if not user:
+        save_user(phone)
+        user = get_user(phone)
+    plan = user.get("plan") or "ZERO"
+    history = get_history(phone, limit=5)
+    papers = search_papers(text)
+    news = search_sa_news(text)
+    prices = search_sa_prices(text)
+    reply = anorld_think(text, papers, news, prices, user, history)
+    save_chat(phone, "user", text)
+    save_chat(phone, "assistant", reply)
+    left = get_left(phone, plan)
+    return jsonify({"reply": reply, "left": left, "plan": plan})
 
 @app.route("/chat", methods=["POST"])
 def web_chat():
