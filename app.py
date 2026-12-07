@@ -1,14 +1,12 @@
-# app.py - Anorld v2.1.3 - WEB + WHATSAPP - SA Only + Signature + Rate Limit + Auto PayFast
-import os, requests, time, hmac, hashlib, collections, uuid
-from flask import Flask, request, jsonify, render_template_string, session
+import os, requests, time, hmac, hashlib, collections
+from flask import Flask, request, jsonify
 from memory import get_user, save_user, save_chat, get_history, forget_user, increment_questions
 from agents import search_papers, search_sa_news, search_sa_prices, detect_language
-from brain import anorld_think
-from pricing import MENU_TEXT, check_can_ask, is_code_question, check_code_limit, get_usage_text
+from brain import anorld_think, get_left
+from pricing import MENU_TEXT, check_can_ask, is_code_question, check_code_limit
 from auto_pay import get_payfast_link, verify_payfast, handle_payfast_payment
 
 app = Flask(__name__)
-app.secret_key = os.getenv("SECRET_KEY", "anorld-secret-123")
 WHATSAPP_TOKEN = os.getenv("WHATSAPP_TOKEN")
 PHONE_NUMBER_ID = os.getenv("PHONE_NUMBER_ID")
 VERIFY_TOKEN = os.getenv("VERIFY_TOKEN", "anorld123")
@@ -31,12 +29,17 @@ def is_rate_limited(phone):
 
 def verify_whatsapp_signature():
     if not WHATSAPP_APP_SECRET:
+        print("WARNING: WHATSAPP_APP_SECRET not set - signature check skipped")
         return True
     signature = request.headers.get("X-Hub-Signature-256", "")
     if not signature.startswith("sha256="):
+        print("SECURITY: Blocked webhook - no signature")
         return False
     expected = "sha256=" + hmac.new(WHATSAPP_APP_SECRET.encode(), request.get_data(), hashlib.sha256).hexdigest()
-    return hmac.compare_digest(expected, signature)
+    if not hmac.compare_digest(expected, signature):
+        print("SECURITY: Blocked webhook - bad signature")
+        return False
+    return True
 
 def is_sa_number(phone):
     if phone.startswith("27") and len(phone) == 11:
@@ -53,121 +56,9 @@ def send_whatsapp(to, text):
         data = {"messaging_product": "whatsapp", "to": to, "type": "text", "text": {"body": chunk}}
         requests.post(url, headers=headers, json=data)
 
-# --- SHARED BRAIN LOGIC FOR WEB + WHATSAPP ---
-def process_message(phone, user_text):
-    text_lower = user_text.lower().strip()
-
-    if text_lower in ["forget me", "delete me", "forget", "delete my data"]:
-        return forget_user(phone)
-
-    user = get_user(phone)
-    if not user:
-        save_user(phone)
-        save_chat(phone, "user", user_text)
-        return (
-            "Sawubona! Dumela! Thobela! Hallo! Avuxeni! 👋\n"
-            "I'm Anorld 🤖 *Knows The World, Lives In South Africa.*\n\n"
-            "You are on *ANORLD ZERO (Free)*\n"
-            "✅ 10 questions per day\n✅ 2 code questions per day\n✅ All 11 languages\n✅ News + March and March + Current Affairs\n\n"
-            "What's your name and province? (e.g. Thabo, Limpopo)\n"
-            "Type *MENU* anytime to see PRO plans."
-        )
-
-    if "," in user_text and not user["name"]:
-        parts = user_text.split(",")
-        save_user(phone, name=parts[0].strip(), province=parts[1].strip())
-        save_chat(phone, "user", user_text)
-        return f"Sharp sharp {parts[0].strip()} from {parts[1].strip()}! 🔥 I remember you now. You are on *{user['plan']}*. Ask me anything. Type MENU for PRO."
-
-    if text_lower == "menu":
-        return MENU_TEXT
-    if text_lower == "usage":
-        return get_usage_text(user)
-    if text_lower == "pro":
-        link = get_payfast_link(phone, "PRO")
-        return f"Sharp! *ANORLD PRO — R25/month* 🔥\n\nPay here:\n👉 {link}\n\nAfter you pay, I will unlock you AUTOMATICALLY in 10 seconds."
-    if text_lower == "business":
-        link = get_payfast_link(phone, "BUSINESS")
-        return f"Sharp! *ANORLD BUSINESS — R50/month* 💼\n\nFor Spaza / Church / School / Clinic\n\nPay here:\n👉 {link}\n\nAfter you pay, I unlock you AUTOMATICALLY."
-    if text_lower == "zero":
-        return "You are on *ANORLD ZERO* — 10 free questions per day, 2 code per day. Type MENU to upgrade to PRO."
-
-    if "news march" in text_lower or "march and march" in text_lower or text_lower == "explain march":
-        news_march = search_sa_news("March and March South Africa")
-        if news_march:
-            return f"*LATEST - MARCH AND MARCH* 📰\n\n{news_march}\n\nSource: NewsAPI - Today\n\nWant me to explain what this means in your language?\nType: EXPLAIN MARCH in Sepedi / Zulu / Afrikaans\n\nRemember: Protesting is legal if peaceful + approved route (Constitution Sec 17). If it turns violent, leave."
-        else:
-            return "Eish, I couldn't fetch live news now.\n\nLast I have: Durban High Court 30 Oct 2026 allowed marches 9am-3pm, no weapons, no face coverings.\nSource: IOL."
-
-    can_ask, limit_msg = check_can_ask(user)
-    if not can_ask:
-        return limit_msg
-    if is_code_question(user_text):
-        can_code, code_msg = check_code_limit(user)
-        if not can_code:
-            return code_msg
-
-    lang = detect_language(user_text)
-    if lang != "English":
-        save_user(phone, language=lang)
-    save_chat(phone, "user", user_text)
-    history = get_history(phone, limit=5)
-    papers = search_papers(user_text)
-    news = search_sa_news(user_text)
-    prices = search_sa_prices(user_text)
-    reply = anorld_think(user_text, papers, news, prices, user, history)
-    increment_questions(phone, is_code=is_code_question(user_text))
-    save_chat(phone, "assistant", reply)
-    return reply
-
-# --- WEB CHAT PAGE ---
-HTML = """
-<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Anorld 🤖</title><style>
-body{font-family:sans-serif;background:#111;color:white;margin:0;padding:12px}
-#chat{height:75vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
-.msg{padding:10px 14px;border-radius:18px;max-width:85%;white-space:pre-wrap}
-.me{background:#0084ff;align-self:flex-end}
-.bot{background:#333;align-self:flex-start}
-#box{display:flex;gap:8px;margin-top:10px}
-input{flex:1;padding:12px;border-radius:20px;border:none;outline:none}
-button{padding:12px 18px;border-radius:20px;border:none;background:#0084ff;color:white;font-weight:bold}
-</style></head><body>
-<h2>🤖 Anorld — Knows The World, Lives In South Africa</h2>
-<p style="color:#aaa;font-size:13px">Type MENU for PRO plans • Type USAGE to check balance</p>
-<div id="chat"><div class="msg bot">Sawubona! I'm Anorld 👋 What's your name and province? (e.g. Thabo, Limpopo)</div></div>
-<div id="box"><input id="inp" placeholder="Type a message..."><button onclick="send()">Send</button></div>
-<script>
-async function send(){
- let inp=document.getElementById('inp'); let text=inp.value; if(!text) return;
- let chat=document.getElementById('chat');
- chat.innerHTML+='<div class="msg me">'+text+'</div>'; inp.value='';
- let r=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:text})});
- let d=await r.json(); chat.innerHTML+='<div class="msg bot">'+d.reply+'</div>'; chat.scrollTop=chat.scrollHeight;
-}
-document.getElementById('inp').addEventListener('keydown',e=>{if(e.key==='Enter')send()});
-</script></body></html>
-"""
-
 @app.route("/", methods=["GET"])
 def home():
-    return render_template_string(HTML)
-
-@app.route("/chat", methods=["POST"])
-def web_chat():
-    data = request.get_json() or {}
-    user_text = data.get("message","")
-    if "web_id" not in session:
-        session["web_id"] = "WEB-" + str(uuid.uuid4())[:8]
-    phone = session["web_id"]
-    if is_rate_limited(phone):
-        return jsonify({"reply": "Eish, slow down 😅 You sent 10 messages in 1 minute. Wait 60 seconds."})
-    try:
-        reply = process_message(phone, user_text)
-    except Exception as e:
-        print("Web Error:", e)
-        reply = "Eish, something went wrong. Try again."
-    return jsonify({"reply": reply})
+    return "Anorld AI v2.1.2 is LIVE on WhatsApp. Knows The World, Lives In South Africa."
 
 @app.route("/webhook", methods=["GET"])
 def verify():
@@ -178,13 +69,46 @@ def verify():
 @app.route("/payfast-notify", methods=["POST"])
 def payfast_notify():
     data = request.form.to_dict()
+    print("PayFast Notify:", data)
     if not verify_payfast(data):
+        print("PayFast signature FAILED")
         return "Invalid", 400
     success, plan, phone = handle_payfast_payment(data)
     if success:
-        send_whatsapp(phone, f"✅ *PAYMENT RECEIVED!*\n\nYou are now *ANORLD {plan}* — Unlimited questions + Unlimited code!\nNo code needed. I unlocked you automatically.\n\nAsk me anything. From NSFAS to NASA. 🔥")
+        if plan == "PRO":
+            limit_text = "50 questions per month"
+        elif plan == "BUSINESS":
+            limit_text = "150 questions per month"
+        else:
+            limit_text = "5 questions per day"
+        send_whatsapp(phone,
+            f"PAYMENT RECEIVED!\n\n"
+            f"You are now ANORLD {plan} - {limit_text} + Full code!\n"
+            f"No code needed. I unlocked you automatically.\n\n"
+            f"Ask me anything. From NSFAS to NASA."
+        )
         return "OK", 200
     return "Failed", 400
+
+@app.route("/chat", methods=["POST"])
+def web_chat():
+    data = request.json or {}
+    phone = data.get("phone") or "guest"
+    text = data.get("text") or ""
+    user = get_user(phone)
+    if not user:
+        save_user(phone)
+        user = get_user(phone)
+    plan = user.get("plan") or "ZERO"
+    history = get_history(phone, limit=5)
+    papers = search_papers(text)
+    news = search_sa_news(text)
+    prices = search_sa_prices(text)
+    reply = anorld_think(text, papers, news, prices, user, history)
+    save_chat(phone, "user", text)
+    save_chat(phone, "assistant", reply)
+    left = get_left(phone, plan)
+    return jsonify({"reply": reply, "left": left, "plan": plan})
 
 @app.route("/webhook", methods=["POST"])
 def webhook():
@@ -198,16 +122,135 @@ def webhook():
         msg = entry["messages"][0]
         user_text = msg["text"]["body"]
         phone = msg["from"]
+        text_lower = user_text.lower().strip()
+
         if not is_sa_number(phone):
+            print(f"SECURITY: Blocked non-SA number {phone}")
             return jsonify({"status": "ok"})
+
         if is_rate_limited(phone):
-            send_whatsapp(phone, "Eish, slow down bhuti/sisi 😅 You sent 10 messages in 1 minute. Wait 60 seconds.")
+            print(f"SECURITY: Rate limited {phone}")
+            send_whatsapp(phone, "Eish, slow down bhuti/sisi. You sent 10 messages in 1 minute. Wait 60 seconds, then try again. I need to breathe too.")
             return jsonify({"status": "ok"})
-        reply = process_message(phone, user_text)
+
+        if text_lower in ["forget me", "delete me", "forget", "delete my data"]:
+            send_whatsapp(phone, forget_user(phone))
+            return jsonify({"status": "ok"})
+
+        user = get_user(phone)
+
+        if not user:
+            save_user(phone)
+            save_chat(phone, "user", user_text)
+            welcome = (
+                "Sawubona! Dumela! Thobela! Hallo! Avuxeni!\n"
+                "I am Anorld - Knows The World, Lives In South Africa.\n\n"
+                "You are on ANORLD ZERO (Free)\n"
+                "5 questions per day\n"
+                "2 code questions per day\n"
+                "All 11 languages\n"
+                "News + March and March + Current Affairs\n\n"
+                "What is your name and province? (e.g. Thabo, Limpopo)\n"
+                "Type MENU anytime to see PRO plans.\n"
+                "Type Forget me anytime to delete everything.\n"
+                "I store your name, province and last 20 chats to remember you. I never sell your data. - POPIA Compliant"
+            )
+            send_whatsapp(phone, welcome)
+            return jsonify({"status": "ok"})
+
+        if "," in user_text and not user["name"]:
+            parts = user_text.split(",")
+            save_user(phone, name=parts[0].strip(), province=parts[1].strip())
+            save_chat(phone, "user", user_text)
+            send_whatsapp(phone, f"Sharp sharp {parts[0].strip()} from {parts[1].strip()}! I remember you now. You are on {user['plan']}. Ask me anything. Type MENU for PRO.")
+            return jsonify({"status": "ok"})
+
+        if text_lower == "menu":
+            send_whatsapp(phone, MENU_TEXT)
+            return jsonify({"status": "ok"})
+        if text_lower == "usage":
+            from pricing import get_usage_text
+            send_whatsapp(phone, get_usage_text(user))
+            return jsonify({"status": "ok"})
+        if text_lower == "pro":
+            link = get_payfast_link(phone, "PRO")
+            send_whatsapp(phone,
+                f"Sharp! ANORLD PRO - R25/month\n\n"
+                f"50 questions per month + Full code, no 20 line limit\n\n"
+                f"Pay here:\n{link}\n\n"
+                f"After you pay, I will unlock you AUTOMATICALLY in 10 seconds.\n"
+                f"No code. No waiting for me.\n\n"
+                f"No sign-in. No password. Your number is your account."
+            )
+            return jsonify({"status": "ok"})
+        if text_lower == "business":
+            link = get_payfast_link(phone, "BUSINESS")
+            send_whatsapp(phone,
+                f"Sharp! ANORLD BUSINESS - R50/month\n\n"
+                f"For Spaza / Church / School / Clinic\n"
+                f"150 questions per month + Posters + POPIA forms\n\n"
+                f"Pay here:\n{link}\n\n"
+                f"After you pay, I unlock you AUTOMATICALLY."
+            )
+            return jsonify({"status": "ok"})
+        if text_lower == "zero":
+            send_whatsapp(phone, "You are on ANORLD ZERO - 5 free questions per day, 2 code per day. Type MENU to upgrade to PRO.")
+            return jsonify({"status": "ok"})
+
+        if "news march" in text_lower or "march and march" in text_lower or text_lower == "explain march":
+            send_whatsapp(phone, "Searching latest March and March news... I will be back in 10 seconds")
+            news_march = search_sa_news("March and March South Africa")
+            if news_march:
+                send_whatsapp(phone,
+                    f"LATEST - MARCH AND MARCH\n\n"
+                    f"{news_march}\n\n"
+                    f"Source: NewsAPI - Today\n\n"
+                    f"Want me to explain what this means in your language?\n"
+                    f"Type: EXPLAIN MARCH in Sepedi / Zulu / Afrikaans\n\n"
+                    f"Remember: Protesting is legal if peaceful + approved route (Constitution Sec 17). If it turns violent, leave."
+                )
+            else:
+                send_whatsapp(phone,
+                    "Eish, I could not fetch live news now.\n\n"
+                    "Last I have: Durban High Court 30 Oct 2026 allowed marches 9am-3pm, no weapons, no face coverings.\n"
+                    "Source: IOL.\n\n"
+                    "Try again in 10 mins, or type MENU."
+                )
+            return jsonify({"status": "ok"})
+
+        can_ask, limit_msg = check_can_ask(user)
+        if not can_ask:
+            send_whatsapp(phone, limit_msg)
+            return jsonify({"status": "ok"})
+
+        if is_code_question(user_text):
+            can_code, code_msg = check_code_limit(user)
+            if not can_code:
+                send_whatsapp(phone, code_msg)
+                return jsonify({"status": "ok"})
+
+        lang = detect_language(user_text)
+        if lang != "English":
+            save_user(phone, language=lang)
+
+        save_chat(phone, "user", user_text)
+        history = get_history(phone, limit=5)
+
+        if any(w in text_lower for w in ["news", "latest", "today", "price", "how much", "cost", "happened"]):
+            send_whatsapp(phone, "Searching SA live... I will be back in 10 seconds")
+
+        papers = search_papers(user_text)
+        news = search_sa_news(user_text)
+        prices = search_sa_prices(user_text)
+        reply = anorld_think(user_text, papers, news, prices, user, history)
+
+        increment_questions(phone, is_code=is_code_question(user_text))
+        save_chat(phone, "assistant", reply)
         send_whatsapp(phone, reply)
+
     except Exception as e:
         print("Error:", e)
     return jsonify({"status": "ok"})
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000)
+    app.run(port=5000)
