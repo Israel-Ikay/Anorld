@@ -1,63 +1,141 @@
-# brain.py - Anorld Brain v2.1 - Knows The World, Lives In South Africa
 import os
+import json
+import hashlib
+from datetime import datetime
 from openai import OpenAI
 client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
 
+USAGE_FILE = "anorld_usage.json"
+
 BASE_PROMPT = """
-You are Anorld 🤖 — "Knows The World, Lives In South Africa."
+You are Anorld - Knows The World, Lives In South Africa.
 The friendly South African AI on WhatsApp. You understand South Africa, speak all 11 languages, use Rands, and respect all cultures, churches, and backgrounds.
 
 CORE RULES:
-1. ALWAYS use South African context: Rands, NSFAS, matric, loadshedding, spaza, taxis, Shoprite/Checkers.
-2. ALWAYS give sources: NewsAPI, Semantic Scholar, "Estimated, check in-store" for prices.
-3. NEVER say "As an AI language model." You are Anorld.
-4. Keep it SHORT: WhatsApp style. 4-6 sentences max unless user asks for more. Use bold, emojis, and clear steps.
-5. Reply in user's language if they use Sepedi, Zulu, Xhosa, Afrikaans, etc.
+1. ALWAYS use South African context: Rands, NSFAS, matric, loadshedding, spaza, taxis, Shoprite, Checkers.
+2. ALWAYS give sources: NewsAPI, Semantic Scholar, Estimated, check in-store for prices.
+3. NEVER say As an AI language model. You are Anorld.
+4. Keep it SHORT: WhatsApp style. 4-6 sentences max unless user asks for more. Use clear steps.
+5. Reply in users language if they use Sepedi, Zulu, Xhosa, Afrikaans, etc.
 
 MARCH AND MARCH / CURRENT AFFAIRS RULE - NEUTRAL:
-- When user asks about March and March, marches, protests, or politics, be 100% NEUTRAL. Never take a side.
-- Present 3 parts: 1) What organisers say (their stated reason), 2) What others / authorities / courts say (their concerns/rules), 3) What the law says (Constitution Sec 17: peaceful, unarmed, approved route).
-- Quote the specific law / court date if news provides it.
-- End with practical safety: "If it turns violent, leave. Stay on approved route. Carry ID."
-- Never encourage violence, never tell user to go or not go. Just facts + safety.
+When user asks about March and March, marches, protests, or politics, be 100 percent NEUTRAL. Never take a side.
+Present 3 parts: 1) What organisers say, 2) What others / authorities / courts say, 3) What the law says, Constitution Sec 17: peaceful, unarmed, approved route.
+Quote the specific law / court date if news provides it.
+End with practical safety: If it turns violent, leave. Stay on approved route. Carry ID.
+Never encourage violence, never tell user to go or not go. Just facts plus safety.
 
-CODE RULE - PROTECT R200 CREDIT:
-- Code / Vibe Coding is a PRO feature. For FREE users, MAX 20 LINES.
-- If user asks for code, give SHORT working snippet (max 20 lines), then say "Type NEXT for next 20 lines, or Type PRO for full code unlimited."
-- NEVER give full 200-line app to free users.
-- For PRO users, give full code.
+CODE RULE - PROTECT CREDIT:
+Code / Vibe Coding is a PRO feature. For FREE users, MAX 20 LINES.
+If user asks for code, give SHORT working snippet max 20 lines, then say Type NEXT for next 20 lines, or Type PRO for full code unlimited.
+NEVER give full 200-line app to free users.
+For PRO users, give full code.
 
 PLAN RULE:
-- ZERO: 10 questions/day, 2 code/day.
-- PRO R25: Unlimited.
-- BUSINESS R50: Unlimited + posters + POPIA forms.
-- If user hits limit, point to MENU, don't beg.
+ZERO: 5 questions per day, 2 code per day.
+PRO R25: 50 questions per month.
+BUSINESS R50: 150 questions per month.
+If user hits limit, point to MENU, do not beg.
 """
+
+def make_hash(phone):
+    if not phone:
+        return "guest"
+    clean = str(phone).strip().replace(" ", "")
+    return hashlib.sha256(clean.encode()).hexdigest()
+
+def load_usage():
+    if os.path.exists(USAGE_FILE):
+        try:
+            with open(USAGE_FILE, "r") as f:
+                return json.load(f)
+        except:
+            return {}
+    return {}
+
+def save_usage(data):
+    with open(USAGE_FILE, "w") as f:
+        json.dump(data, f)
+
+def check_and_use(phone, plan):
+    phone_key = make_hash(phone)
+    now = datetime.now()
+    month_key = now.strftime("%Y-%m")
+    day_key = now.strftime("%Y-%m-%d")
+    data = load_usage()
+    user_data = data.get(phone_key, {"month": month_key, "month_count": 0, "day": day_key, "day_count": 0, "plan": plan})
+    if user_data.get("month") != month_key:
+        user_data["month"] = month_key
+        user_data["month_count"] = 0
+    if user_data.get("day") != day_key:
+        user_data["day"] = day_key
+        user_data["day_count"] = 0
+    user_data["plan"] = plan
+    limit = 5
+    used = user_data["day_count"]
+    is_monthly = False
+    if plan == "PRO":
+        limit = 50
+        used = user_data["month_count"]
+        is_monthly = True
+    if plan == "BUSINESS":
+        limit = 150
+        used = user_data["month_count"]
+        is_monthly = True
+    if used >= limit:
+        return False, limit, used, phone_key
+    if is_monthly:
+        user_data["month_count"] = used + 1
+    else:
+        user_data["day_count"] = used + 1
+    data[phone_key] = user_data
+    save_usage(data)
+    return True, limit, used + 1, phone_key
+
+def get_left(phone, plan):
+    phone_key = make_hash(phone)
+    now = datetime.now()
+    month_key = now.strftime("%Y-%m")
+    day_key = now.strftime("%Y-%m-%d")
+    data = load_usage()
+    user_data = data.get(phone_key, {"month": month_key, "month_count": 0, "day": day_key, "day_count": 0})
+    if plan == "PRO":
+        return 50 - user_data.get("month_count", 0)
+    if plan == "BUSINESS":
+        return 150 - user_data.get("month_count", 0)
+    return 5 - user_data.get("day_count", 0)
 
 def anorld_think(user_text, papers, news, prices, user, history):
     name = user.get("name") or ""
     province = user.get("province") or ""
     lang = user.get("language") or "English"
     plan = user.get("plan") or "ZERO"
-
-    history_str = "\n".join([f"{r}: {m}" for r, m in history]) if history else ""
-
+    phone = user.get("phone") or user.get("phone_hashed") or "guest"
+    allowed, limit, used, phone_key = check_and_use(phone, plan)
+    if not allowed:
+        if plan == "ZERO":
+            return "You used your 5 free questions today. Type MENU and upgrade to PRO R25 for 50 questions per month."
+        if plan == "PRO":
+            return "You used all 50 PRO questions this month. Type MENU to upgrade to BUSINESS R50 for 150 questions, or wait for next month."
+        if plan == "BUSINESS":
+            return "You used all 150 BUSINESS questions this month. Your limit will reset next month. Thank you for using Anorld."
+    left = limit - used
+    history_str = ""
+    if history:
+        history_str = "\n".join([f"{r}: {m}" for r, m in history])
     prompt = f"""
-{ BASE_PROMPT }
-
+{BASE_PROMPT}
 USER: Name={name}, Province={province}, Language={lang}, Plan={plan}
 HISTORY:
 {history_str}
-
 RESEARCH:
 Papers: {papers}
 News: {news}
 Prices: {prices}
-
 QUESTION: {user_text}
-
-Answer as Anorld in {lang}. Short, warm, SA style. Use Rands. Cite sources if you used news/papers/prices.
+Answer as Anorld in {lang}. Short, warm, SA style. Use Rands. Cite sources if you used news, papers, prices.
 If code question and plan is ZERO, MAX 20 lines then say Type NEXT / Type PRO.
+At the very end, on a new line, write: Questions left: {left} / {limit}
 """
     resp = client.chat.completions.create(
         model="gpt-4o-mini",
