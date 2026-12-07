@@ -56,13 +56,12 @@ def send_whatsapp(to, text):
         data = {"messaging_product": "whatsapp", "to": to, "type": "text", "text": {"body": chunk}}
         requests.post(url, headers=headers, json=data)
 
-# --- NEW: Show your chat.html website ---
+# --- FIXED: Show chat.html website ---
 @app.route("/", methods=["GET"])
 def home():
     try:
         with open("chat.html", "r", encoding="utf-8") as f:
             html = f.read()
-        # Inject Firebase keys from Render Environment
         html = html.replace("__FIREBASE_API_KEY__", os.getenv("FIREBASE_API_KEY", ""))
         html = html.replace("__FIREBASE_AUTH_DOMAIN__", os.getenv("FIREBASE_AUTH_DOMAIN", ""))
         html = html.replace("__FIREBASE_PROJECT_ID__", os.getenv("FIREBASE_PROJECT_ID", ""))
@@ -104,26 +103,59 @@ def payfast_notify():
         return "OK", 200
     return "Failed", 400
 
-# --- NEW: For website chat.html - accepts {message: "..."} ---
+# --- FIXED: Website Guest = Same limits + PRO as WhatsApp ---
 @app.route("/api/chat", methods=["POST"])
 def api_chat():
     data = request.json or {}
-    # Support both formats: {message} from website, {text} from old code
     text = data.get("message") or data.get("text") or ""
     phone = data.get("phone") or "web-guest"
     if not text:
         return jsonify({"reply": "Type something first."})
+    text_lower = text.lower().strip()
+
     user = get_user(phone)
     if not user:
         save_user(phone)
         user = get_user(phone)
     plan = user.get("plan") or "ZERO"
+
+    if text_lower == "menu":
+        return jsonify({"reply": MENU_TEXT, "left": get_left(phone, plan), "plan": plan})
+    if text_lower == "usage":
+        from pricing import get_usage_text
+        return jsonify({"reply": get_usage_text(user), "left": get_left(phone, plan), "plan": plan})
+    if text_lower == "pro":
+        link = get_payfast_link(phone, "PRO")
+        return jsonify({"reply": f"Sharp! ANORLD PRO - R25/month\n\n50 questions per month + Full code, no 20 line limit\n\nPay here:\n{link}\n\nAfter you pay, I will unlock you AUTOMATICALLY in 10 seconds.\n\nNo sign-in. No password. Your number is your account.", "left": get_left(phone, plan), "plan": plan})
+    if text_lower == "business":
+        link = get_payfast_link(phone, "BUSINESS")
+        return jsonify({"reply": f"Sharp! ANORLD BUSINESS - R50/month\n\nFor Spaza / Church / School / Clinic\n150 questions per month + Posters + POPIA forms\n\nPay here:\n{link}\n\nAfter you pay, I unlock you AUTOMATICALLY.", "left": get_left(phone, plan), "plan": plan})
+    if text_lower == "zero":
+        return jsonify({"reply": "You are on ANORLD ZERO - 5 free questions per day, 2 code per day. Type MENU to upgrade to PRO.", "left": get_left(phone, plan), "plan": plan})
+    if text_lower in ["forget me", "delete me", "forget", "delete my data"]:
+        return jsonify({"reply": forget_user(phone), "left": 0, "plan": plan})
+
+    can_ask, limit_msg = check_can_ask(user)
+    if not can_ask:
+        return jsonify({"reply": limit_msg, "left": 0, "plan": plan})
+
+    if is_code_question(text):
+        can_code, code_msg = check_code_limit(user)
+        if not can_code:
+            return jsonify({"reply": code_msg, "left": get_left(phone, plan), "plan": plan})
+
+    lang = detect_language(text)
+    if lang != "English":
+        save_user(phone, language=lang)
+
     history = get_history(phone, limit=5)
     papers = search_papers(text)
     news = search_sa_news(text)
     prices = search_sa_prices(text)
     reply = anorld_think(text, papers, news, prices, user, history)
+
     save_chat(phone, "user", text)
+    increment_questions(phone, is_code=is_code_question(text))
     save_chat(phone, "assistant", reply)
     left = get_left(phone, plan)
     return jsonify({"reply": reply, "left": left, "plan": plan})
