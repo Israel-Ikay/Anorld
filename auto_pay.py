@@ -1,10 +1,19 @@
-# auto_pay.py - Anorld Auto Payment v2.1.1 - SAFE - Keys from Render Env Vars, NOT in code
-import os, hashlib, urllib.parse
-from memory import create_code, upgrade_user
+import os, hashlib, urllib.parse, calendar, datetime
+from memory import create_code, upgrade_user, save_user, get_user
 
 PAYFAST_PASSPHRASE = os.getenv("PAYFAST_PASSPHRASE", "")
 PAYFAST_MERCHANT_ID = os.getenv("PAYFAST_MERCHANT_ID", "")
 PAYFAST_MERCHANT_KEY = os.getenv("PAYFAST_MERCHANT_KEY", "")
+
+def add_one_calendar_month(start_date):
+    year = start_date.year
+    month = start_date.month + 1
+    if month > 12:
+        month = 1
+        year = year + 1
+    last_day = calendar.monthrange(year, month)[1]
+    day = min(start_date.day, last_day)
+    return datetime.datetime(year, month, day, start_date.hour, start_date.minute, start_date.second)
 
 def verify_payfast(data):
     pf_data = dict(data)
@@ -61,5 +70,9 @@ def handle_payfast_payment(data):
         return False, None, None
     code = create_code(plan)
     success, _ = upgrade_user(phone, code)
-    print(f"PayFast: Unlocked {phone} to {plan} - Success: {success}")
-    return success, plan, phone 
+    if success:
+        now = datetime.datetime.now()
+        expires = add_one_calendar_month(now)
+        save_user(phone, plan=plan, plan_expires=expires.isoformat())
+        print(f"PayFast: Unlocked {phone} to {plan} - Expires: {expires.strftime('%d %b %Y')} - Success: {success}")
+    return success, plan, phone
