@@ -1,9 +1,11 @@
 import os
 import json
 import hashlib
+import requests
 from datetime import datetime
 from openai import OpenAI
-client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+openai_client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 
 USAGE_FILE = "anorld_usage.json"
 
@@ -105,6 +107,27 @@ def get_left(phone, plan):
         return 150 - user_data.get("month_count", 0)
     return 5 - user_data.get("day_count", 0)
 
+def _ask_gemini(prompt):
+    # Gemini first - free
+    if not GEMINI_API_KEY:
+        raise Exception("No GEMINI_API_KEY")
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={GEMINI_API_KEY}"
+    r = requests.post(url, json={"contents": [{"parts": [{"text": prompt}]}]}, timeout=30)
+    if r.status_code != 200:
+        raise Exception(f"Gemini {r.status_code}: {r.text[:200]}")
+    data = r.json()
+    return data["candidates"][0]["content"]["parts"][0]["text"]
+
+def _ask_openai(prompt):
+    # OpenAI only as backup
+    resp = openai_client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[{"role": "user", "content": prompt}],
+        max_tokens=600,
+        temperature=0.7
+    )
+    return resp.choices[0].message.content
+
 def anorld_think(user_text, papers, news, prices, user, history):
     name = user.get("name") or ""
     province = user.get("province") or ""
@@ -137,10 +160,14 @@ Answer as Anorld in {lang}. Short, warm, SA style. Use Rands. Cite sources if yo
 If code question and plan is ZERO, MAX 20 lines then say Type NEXT / Type PRO.
 At the very end, on a new line, write: Questions left: {left} / {limit}
 """
-    resp = client.chat.completions.create(
-        model="gpt-4o-mini",
-        messages=[{"role": "user", "content": prompt}],
-        max_tokens=600,
-        temperature=0.7
-    )
-    return resp.choices[0].message.content
+    # 1. Try Gemini first
+    try:
+        return _ask_gemini(prompt)
+    except Exception as e:
+        print(f"Gemini failed, falling back to OpenAI: {e}")
+    # 2. Fallback to OpenAI
+    try:
+        return _ask_openai(prompt)
+    except Exception as e:
+        print(f"OpenAI also failed: {e}")
+        return "Eish, my brain is resting for 1 minute - Gemini and OpenAI both busy. Try again in 1 minute. Type MENU if you need PRO plans."
