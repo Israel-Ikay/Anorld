@@ -1,7 +1,8 @@
 # agents.py - Anorld Agents v2.1 - Knows World, Lives in SA
 import os, requests
 from openai import OpenAI
-client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+openai_client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 
 def detect_language(text):
     t = text.lower()
@@ -42,13 +43,28 @@ def search_sa_news(query):
     except:
         return ""
 
+def _gemini_price(prompt):
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key={GEMINI_API_KEY}"
+    r = requests.post(url, json={"contents": [{"parts": [{"text": prompt}]}]}, timeout=20)
+    if r.status_code != 200:
+        raise Exception(f"Gemini {r.status_code}")
+    return r.json()["candidates"][0]["content"]["parts"][0]["text"]
+
 def search_sa_prices(query):
     try:
         if not any(w in query.lower() for w in ["price", "cost", "how much", "rands", "cheap"]):
             return ""
-        resp = client.chat.completions.create(
+        prompt = f"Give current South African retail prices in Rands for: {query}. List Shoprite, Checkers, Pick n Pay prices. Say 'Estimated, check in-store' if unsure. Keep to 3 lines."
+        # Gemini first - free
+        try:
+            if GEMINI_API_KEY:
+                return _gemini_price(prompt)
+        except Exception as e:
+            print(f"Gemini price failed, fallback OpenAI: {e}")
+        # OpenAI backup only
+        resp = openai_client.chat.completions.create(
             model="gpt-4o-mini",
-            messages=[{"role": "user", "content": f"Give current South African retail prices in Rands for: {query}. List Shoprite, Checkers, Pick n Pay prices. Say 'Estimated, check in-store' if unsure. Keep to 3 lines."}],
+            messages=[{"role": "user", "content": prompt}],
             max_tokens=200, temperature=0.3
         )
         return resp.choices[0].message.content
