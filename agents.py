@@ -4,8 +4,7 @@ from openai import OpenAI
 openai_client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 
-GEMINI_MODELS = ["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash-lite"]
-
+GEMINI_MODELS = ["gemini-2.5-flash-lite", "gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-hydrogen"]
 def detect_language(text):
     t = text.lower()
     if any(w in t for w in ["dumela", "ke eng", "thobela", "go thuba"]): return "Sepedi"
@@ -50,7 +49,7 @@ def _gemini_price(prompt):
     for model in GEMINI_MODELS:
         try:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={GEMINI_API_KEY}"
-            r = requests.post(url, json={"contents": [{"parts": [{"text": prompt}]}]}, timeout=20)
+            r = requests.post(url, json={"contents": [{"parts": [{"text": prompt}]}]}, timeout=10)
             if r.status_code == 200:
                 return r.json()["candidates"][0]["content"]["parts"][0]["text"]
             last_err = f"Gemini {model} {r.status_code}"
