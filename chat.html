@@ -83,7 +83,12 @@ async function sendToAnorld(text){
 }
 
 document.getElementById('guestBtn').onclick = () => {
-  currentPhone = "web-guest";
+  let gid = localStorage.getItem('anorld_guest_id');
+  if(!gid){
+    gid = "web-guest-" + Math.random().toString(36).slice(2,8);
+    localStorage.setItem('anorld_guest_id', gid);
+  }
+  currentPhone = gid;
   showChat();
   addMsg('Sawubona! You are Guest - 5 free questions / day. Type MENU for PRO plans.', false);
 };
@@ -114,4 +119,4 @@ document.getElementById('sendMsgBtn').onclick = () => {
 document.getElementById('msgInput').addEventListener('keydown', (e)=>{ if(e.key==='Enter'){ document.getElementById('sendMsgBtn').click(); } });
 </script>
 </body>
-</html>
+  </html>
