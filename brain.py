@@ -111,7 +111,7 @@ def _ask_gemini(prompt):
     # Gemini first - free
     if not GEMINI_API_KEY:
         raise Exception("No GEMINI_API_KEY")
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={GEMINI_API_KEY}"
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key={GEMINI_API_KEY}"
     r = requests.post(url, json={"contents": [{"parts": [{"text": prompt}]}]}, timeout=30)
     if r.status_code != 200:
         raise Exception(f"Gemini {r.status_code}: {r.text[:200]}")
