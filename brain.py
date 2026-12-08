@@ -107,19 +107,28 @@ def get_left(phone, plan):
         return 150 - user_data.get("month_count", 0)
     return 5 - user_data.get("day_count", 0)
 
+GEMINI_MODELS = ["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash-lite"]
+
 def _ask_gemini(prompt):
-    # Gemini first - free
-    if not GEMINI_API_KEY:
-        raise Exception("No GEMINI_API_KEY")
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key={GEMINI_API_KEY}"
-    r = requests.post(url, json={"contents": [{"parts": [{"text": prompt}]}]}, timeout=30)
-    if r.status_code != 200:
-        raise Exception(f"Gemini {r.status_code}: {r.text[:200]}")
-    data = r.json()
-    return data["candidates"][0]["content"]["parts"][0]["text"]
+    last_err = None
+    for model in GEMINI_MODELS:
+        try:
+            if not GEMINI_API_KEY:
+                raise Exception("No GEMINI_API_KEY")
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={GEMINI_API_KEY}"
+            r = requests.post(url, json={"contents": [{"parts": [{"text": prompt}]}]}, timeout=30)
+            if r.status_code == 200:
+                data = r.json()
+                return data["candidates"][0]["content"]["parts"][0]["text"]
+            last_err = f"Gemini {model} {r.status_code}: {r.text[:200]}"
+            print(last_err)
+        except Exception as e:
+            last_err = str(e)
+            print(f"Gemini {model} failed: {e}")
+            continue
+    raise Exception(last_err or "All Gemini models failed")
 
 def _ask_openai(prompt):
-    # OpenAI only as backup
     resp = openai_client.chat.completions.create(
         model="gpt-4o-mini",
         messages=[{"role": "user", "content": prompt}],
@@ -160,12 +169,10 @@ Answer as Anorld in {lang}. Short, warm, SA style. Use Rands. Cite sources if yo
 If code question and plan is ZERO, MAX 20 lines then say Type NEXT / Type PRO.
 At the very end, on a new line, write: Questions left: {left} / {limit}
 """
-    # 1. Try Gemini first
     try:
         return _ask_gemini(prompt)
     except Exception as e:
         print(f"Gemini failed, falling back to OpenAI: {e}")
-    # 2. Fallback to OpenAI
     try:
         return _ask_openai(prompt)
     except Exception as e:
