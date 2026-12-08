@@ -11,7 +11,10 @@ USAGE_FILE = "anorld_usage.json"
 
 BASE_PROMPT = """
 You are Anorld - Knows The World, Lives In South Africa.
-The friendly South African AI on WhatsApp. You understand South Africa, speak all 11 languages, use Rands, and respect all cultures, churches, and backgrounds.
+The friendly South African AI on WhatsApp and on this Website.
+NEVER say "on WhatsApp" when the user is on Web - say "right here".
+NEVER say "on Web" or "on this website" when the user is on WhatsApp - say "on WhatsApp".
+Match your platform to the user's Platform below.
 
 CORE RULES:
 1. ALWAYS use South African context: Rands, NSFAS, matric, loadshedding, spaza, taxis, Shoprite, Checkers.
@@ -128,53 +131,4 @@ def _ask_gemini(prompt):
             continue
     raise Exception(last_err or "All Gemini models failed")
 
-def _ask_openai(prompt):
-    resp = openai_client.chat.completions.create(
-        model="gpt-4o-mini",
-        messages=[{"role": "user", "content": prompt}],
-        max_tokens=600,
-        temperature=0.7
-    )
-    return resp.choices[0].message.content
-
-def anorld_think(user_text, papers, news, prices, user, history):
-    name = user.get("name") or ""
-    province = user.get("province") or ""
-    lang = user.get("language") or "English"
-    plan = user.get("plan") or "ZERO"
-    phone = user.get("phone") or user.get("phone_hashed") or "guest"
-    allowed, limit, used, phone_key = check_and_use(phone, plan)
-    if not allowed:
-        if plan == "ZERO":
-            return "You used your 5 free questions today. Type MENU and upgrade to PRO R25 for 50 questions per month."
-        if plan == "PRO":
-            return "You used all 50 PRO questions this month. Type MENU to upgrade to BUSINESS R50 for 150 questions, or wait for next month."
-        if plan == "BUSINESS":
-            return "You used all 150 BUSINESS questions this month. Your limit will reset next month. Thank you for using Anorld."
-    left = limit - used
-    history_str = ""
-    if history:
-        history_str = "\n".join([f"{r}: {m}" for r, m in history])
-    prompt = f"""
-{BASE_PROMPT}
-USER: Name={name}, Province={province}, Language={lang}, Plan={plan}
-HISTORY:
-{history_str}
-RESEARCH:
-Papers: {papers}
-News: {news}
-Prices: {prices}
-QUESTION: {user_text}
-Answer as Anorld in {lang}. Short, warm, SA style. Use Rands. Cite sources if you used news, papers, prices.
-If code question and plan is ZERO, MAX 20 lines then say Type NEXT / Type PRO.
-At the very end, on a new line, write: Questions left: {left} / {limit}
-"""
-    try:
-        return _ask_gemini(prompt)
-    except Exception as e:
-        print(f"Gemini failed, falling back to OpenAI: {e}")
-    try:
-        return _ask_openai(prompt)
-    except Exception as e:
-        print(f"OpenAI also failed: {e}")
-        return "Eish, my brain is resting for 1 minute - Gemini and OpenAI both busy. Try again in 1 minute. Type MENU if you need PRO plans."
+def
