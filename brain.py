@@ -107,7 +107,7 @@ def get_left(phone, plan):
         return 150 - user_data.get("month_count", 0)
     return 5 - user_data.get("day_count", 0)
 
-GEMINI_MODELS = ["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash-lite"]
+GEMINI_MODELS = ["gemini-2.5-flash-lite", "gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-hydrogen"]
 
 def _ask_gemini(prompt):
     last_err = None
@@ -116,7 +116,7 @@ def _ask_gemini(prompt):
             if not GEMINI_API_KEY:
                 raise Exception("No GEMINI_API_KEY")
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={GEMINI_API_KEY}"
-            r = requests.post(url, json={"contents": [{"parts": [{"text": prompt}]}]}, timeout=30)
+            r = requests.post(url, json={"contents": [{"parts": [{"text": prompt}]}]}, timeout=10)
             if r.status_code == 200:
                 data = r.json()
                 return data["candidates"][0]["content"]["parts"][0]["text"]
