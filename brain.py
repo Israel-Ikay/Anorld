@@ -1,11 +1,12 @@
+# brain.py - Anorld Brain v2.3 - Knows World, Lives in SA
 import os
 import json
 import hashlib
 import requests
 from datetime import datetime
 from openai import OpenAI
-openai_client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+anorld_client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+ANORLD_API_KEY = os.getenv("GEMINI_API_KEY", "")
 
 USAGE_FILE = "anorld_usage.json"
 
@@ -110,29 +111,44 @@ def get_left(phone, plan):
         return 150 - user_data.get("month_count", 0)
     return 5 - user_data.get("day_count", 0)
 
-GEMINI_MODELS = ["gemini-2.5-flash-lite", "gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-hydrogen"]
+def check_trial(phone, kind):
+    # kind = "voice" or "upload" - ZERO gets 1 per day each
+    phone_key = make_hash(phone)
+    now = datetime.now()
+    day_key = now.strftime("%Y-%m-%d")
+    data = load_usage()
+    user_data = data.get(phone_key, {})
+    trial_key = f"{kind}_{day_key}"
+    if user_data.get(trial_key):
+        return False
+    user_data[trial_key] = True
+    data[phone_key] = user_data
+    save_usage(data)
+    return True
 
-def _ask_gemini(prompt):
+ANORLD_MODELS = ["gemini-2.5-flash-lite", "gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-hydrogen"]
+
+def _ask_engine_1(prompt):
     last_err = None
-    for model in GEMINI_MODELS:
+    for model in ANORLD_MODELS:
         try:
-            if not GEMINI_API_KEY:
-                raise Exception("No GEMINI_API_KEY")
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={GEMINI_API_KEY}"
+            if not ANORLD_API_KEY:
+                raise Exception("No engine key")
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={ANORLD_API_KEY}"
             r = requests.post(url, json={"contents": [{"parts": [{"text": prompt}]}]}, timeout=10)
             if r.status_code == 200:
                 data = r.json()
                 return data["candidates"][0]["content"]["parts"][0]["text"]
-            last_err = f"Gemini {model} {r.status_code}: {r.text[:200]}"
+            last_err = f"Anorld engine {model} {r.status_code}: {r.text[:200]}"
             print(last_err)
         except Exception as e:
             last_err = str(e)
-            print(f"Gemini {model} failed: {e}")
+            print(f"Anorld engine {model} failed: {e}")
             continue
-    raise Exception(last_err or "All Gemini models failed")
+    raise Exception(last_err or "All Anorld engines failed")
 
-def _ask_openai(prompt):
-    resp = openai_client.chat.completions.create(
+def _ask_engine_2(prompt):
+    resp = anorld_client.chat.completions.create(
         model="gpt-4o-mini",
         messages=[{"role": "user", "content": prompt}],
         max_tokens=600,
@@ -140,13 +156,19 @@ def _ask_openai(prompt):
     )
     return resp.choices[0].message.content
 
-def anorld_think(user_text, papers, news, prices, user, history):
+def anorld_think(user_text, papers, news, prices, user, history, message_type="text"):
     name = user.get("name") or ""
     province = user.get("province") or ""
     lang = user.get("language") or "English"
     plan = user.get("plan") or "ZERO"
     platform = user.get("platform") or "Web"
     phone = user.get("phone") or user.get("phone_hashed") or "guest"
+
+    # VOICE + UPLOAD TRIAL CHECK - ZERO only, PRO/BUSINESS skip this
+    if plan == "ZERO" and message_type in ["voice", "upload"]:
+        if not check_trial(phone, message_type):
+            return f"Eish, you already used your 1 free {message_type} today. Type MENU and upgrade to PRO R25 for unlimited voice + upload."
+
     allowed, limit, used, phone_key = check_and_use(phone, plan)
     if not allowed:
         if plan == "ZERO":
@@ -174,11 +196,11 @@ If code question and plan is ZERO, MAX 20 lines then say Type NEXT / Type PRO.
 At the very end, on a new line, write: Questions left: {left} / {limit}
 """
     try:
-        return _ask_gemini(prompt)
+        return _ask_engine_1(prompt)
     except Exception as e:
-        print(f"Gemini failed, falling back to OpenAI: {e}")
+        print(f"Anorld engine 1 failed, trying engine 2: {e}")
     try:
-        return _ask_openai(prompt)
+        return _ask_engine_2(prompt)
     except Exception as e:
-        print(f"OpenAI also failed: {e}")
-        return "Eish, my brain is resting!Try again in 1 minute. Type MENU if you need PRO plans."
+        print(f"Anorld engine 2 also failed: {e}")
+        return "Eish, my brain is resting! Try again in 1 minute. Type MENU if you need PRO plans."
