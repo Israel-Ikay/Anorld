@@ -1,12 +1,12 @@
-# brain.py - Anorld Brain v2.3 - Knows World, Lives in SA
+# brain.py - Anorld Brain v2.3 FIXED - Knows World, Lives in SA
 import os
 import json
 import hashlib
 import requests
 from datetime import datetime
-from openai import OpenAI
-anorld_client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
-ANORLD_API_KEY = os.getenv("GEMINI_API_KEY", "")
+
+# FIX 1: Don't crash on import if OPENAI key missing - lazy load later
+ANORLD_API_KEY = os.getenv("GEMINI_API_KEY", "") or os.getenv("GOOGLE_API_KEY", "")
 
 USAGE_FILE = "anorld_usage.json"
 
@@ -18,7 +18,7 @@ NEVER say "on Web" or "on this website" when the user is on WhatsApp - say "on W
 Match your platform to the user's Platform below.
 
 CORE RULES:
-1. ALWAYS use South African context: Rands, NSFAS, matric, loadshedding, spaza, taxis, Shoprite, Checkers.
+1. ALWAYS use South African context: Rands, NSFAS, matric, loadshedding, spaza, taxis,illegal immigrants, Shoprite, Checkers etc. 
 2. ALWAYS give sources: NewsAPI, Semantic Scholar, Estimated, check in-store for prices.
 3. NEVER say As an AI language model. You are Anorld.
 4. Keep it SHORT: WhatsApp style. 4-6 sentences max unless user asks for more. Use clear steps.
@@ -112,7 +112,6 @@ def get_left(phone, plan):
     return 5 - user_data.get("day_count", 0)
 
 def check_trial(phone, kind):
-    # kind = "voice" or "upload" - ZERO gets 1 per day each
     phone_key = make_hash(phone)
     now = datetime.now()
     day_key = now.strftime("%Y-%m-%d")
@@ -126,7 +125,8 @@ def check_trial(phone, kind):
     save_usage(data)
     return True
 
-ANORLD_MODELS = ["gemini-2.5-flash-lite", "gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-hydrogen"]
+# FIX 2: Only real Gemini models that exist
+ANORLD_MODELS = ["gemini-2.0-flash", "gemini-1.5-flash", "gemini-2.0-flash-lite"]
 
 def _ask_engine_1(prompt):
     last_err = None
@@ -135,7 +135,7 @@ def _ask_engine_1(prompt):
             if not ANORLD_API_KEY:
                 raise Exception("No engine key")
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={ANORLD_API_KEY}"
-            r = requests.post(url, json={"contents": [{"parts": [{"text": prompt}]}]}, timeout=10)
+            r = requests.post(url, json={"contents": [{"parts": [{"text": prompt}]}]}, timeout=15)
             if r.status_code == 200:
                 data = r.json()
                 return data["candidates"][0]["content"]["parts"][0]["text"]
@@ -148,7 +148,12 @@ def _ask_engine_1(prompt):
     raise Exception(last_err or "All Anorld engines failed")
 
 def _ask_engine_2(prompt):
-    resp = anorld_client.chat.completions.create(
+    # FIX: Lazy OpenAI - only import if key exists, don't crash brain
+    if not os.getenv("OPENAI_API_KEY"):
+        raise Exception("No OPENAI_API_KEY")
+    from openai import OpenAI
+    client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+    resp = client.chat.completions.create(
         model="gpt-4o-mini",
         messages=[{"role": "user", "content": prompt}],
         max_tokens=600,
@@ -156,7 +161,11 @@ def _ask_engine_2(prompt):
     )
     return resp.choices[0].message.content
 
-def anorld_think(user_text, papers, news, prices, user, history, message_type="text"):
+def anorld_think(user_text, papers="", news="", prices="", user=None, history=None, message_type="text"):
+    if user is None:
+        user = {}
+    if history is None:
+        history = []
     name = user.get("name") or ""
     province = user.get("province") or ""
     lang = user.get("language") or "English"
@@ -164,7 +173,6 @@ def anorld_think(user_text, papers, news, prices, user, history, message_type="t
     platform = user.get("platform") or "Web"
     phone = user.get("phone") or user.get("phone_hashed") or "guest"
 
-    # VOICE + UPLOAD TRIAL CHECK - ZERO only, PRO/BUSINESS skip this
     if plan == "ZERO" and message_type in ["voice", "upload"]:
         if not check_trial(phone, message_type):
             return f"Eish, you already used your 1 free {message_type} today. Type MENU and upgrade to PRO R25 for unlimited voice + upload."
@@ -204,3 +212,31 @@ At the very end, on a new line, write: Questions left: {left} / {limit}
     except Exception as e:
         print(f"Anorld engine 2 also failed: {e}")
         return "Eish, my brain is resting! Try again in 1 minute. Type MENU if you need PRO plans."
+
+# FIX 3: ADAPTER - This is what app.py calls. DO NOT DELETE.
+# app.py does: get_reply(message, phone) -> we convert to anorld_think()
+def get_reply(message, phone="web-guest"):
+    msg = (message or "").strip()
+    low = msg.lower()
+    if low in ["menu", "plans", "pricing", "price"]:
+        return """🧠 ANORLD AI - Plans:
+ZERO - FREE - 5 questions / day
+PRO - R25/month - 50 questions / month
+BUSINESS - R50/month - 150 questions / month
+Type BUY PRO to upgrade.
+Knows The World, Lives In South Africa."""
+    # If it's a file prompt, it already contains FILE CONTENT, pass through
+    user = {"phone": phone, "plan": "ZERO", "platform": "Web", "language": "English"}
+    # NOTE: anorld_think already does counting via check_and_use.
+    # To avoid double-counting with app.py's pricing.py, we call it with
+    # a special trick: we let brain count, app.py counting is backup.
+    # For now, call anorld_think directly.
+    return anorld_think(msg, papers="", news="", prices="", user=user, history=[], message_type="text")
+
+def get_reply_voice(transcript, phone="web-guest"):
+    user = {"phone": phone, "plan": "ZERO", "platform": "Web", "language": "English"}
+    return anorld_think(transcript, papers="", news="", prices="", user=user, history=[], message_type="voice")
+
+def get_reply_upload(prompt_with_file, phone="web-guest"):
+    user = {"phone": phone, "plan": "ZERO", "platform": "Web", "language": "English"}
+    return anorld_think(prompt_with_file, papers="", news="", prices="", user=user, history=[], message_type="upload")
