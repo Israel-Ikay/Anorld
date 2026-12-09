@@ -1,5 +1,11 @@
-import sqlite3, datetime
+import sqlite3, datetime, json, os, hashlib
 DB = "anorld_memory.db"
+USAGE_FILE = "anorld_usage.json"
+
+def _hash_phone(phone):
+    if not phone:
+        return "guest"
+    return hashlib.sha256(str(phone).strip().replace(" ", "").encode()).hexdigest()
 
 def init_memory():
     conn = sqlite3.connect(DB)
@@ -58,6 +64,8 @@ def get_user(phone):
     user["questions_today"] = user.get("questions_today") or 0
     user["code_today"] = user.get("code_today") or 0
     user["questions_this_month"] = user.get("questions_this_month") or 0
+    # Always keep phone in user dict - brain.py needs it for counting
+    user["phone"] = phone
     return user
 
 def save_user(phone, name=None, province=None, language=None, plan=None, plan_expires=None):
@@ -97,6 +105,13 @@ def get_history(phone, limit=5):
     return list(reversed(rows))
 
 def increment_questions(phone, is_code=False):
+    # IMPORTANT: Question counting is now done ONLY in brain.py check_and_use()
+    # - Text + Voice + Upload share ONE total: ZERO 5/day, PRO 50/month, BUSINESS 150/month
+    # - Voice trial 1/day + Upload trial 1/day for ZERO
+    # If we also counted here, 1 question would use 2. So here we ONLY count CODE.
+    # This keeps pricing.py check_code_limit() (2 free code per day) working.
+    if not is_code:
+        return
     today = datetime.datetime.now().strftime("%Y-%m-%d")
     month = datetime.datetime.now().strftime("%Y-%m")
     conn = sqlite3.connect(DB)
@@ -111,15 +126,9 @@ def increment_questions(phone, is_code=False):
     c_today = c_today or 0
     q_month = q_month or 0
     if last_reset != today:
-        q_today = 0
         c_today = 0
-    if last_month_reset != month:
-        q_month = 0
-    q_today = q_today + 1
-    q_month = q_month + 1
-    if is_code:
-        c_today = c_today + 1
-    c.execute("UPDATE users SET questions_today=?, code_today=?, questions_this_month=?, last_reset=?, last_month_reset=? WHERE phone=?", (q_today, c_today, q_month, today, month, phone))
+    c_today = c_today + 1
+    c.execute("UPDATE users SET code_today=?, last_reset=?, last_month_reset=? WHERE phone=?", (c_today, today, month, phone))
     conn.commit()
     conn.close()
 
@@ -157,6 +166,18 @@ def forget_user(phone):
     c.execute("DELETE FROM chats WHERE phone=?", (phone,))
     conn.commit()
     conn.close()
+    # Also delete brain.py usage - otherwise Questions left would stay used after Forget me
+    try:
+        if os.path.exists(USAGE_FILE):
+            with open(USAGE_FILE, "r") as f:
+                data = json.load(f)
+            key = _hash_phone(phone)
+            if key in data:
+                del data[key]
+                with open(USAGE_FILE, "w") as f:
+                    json.dump(data, f)
+    except Exception as e:
+        print(f"Forget usage clear failed: {e}")
     return "Done. I forgot you, as requested. Type Hi to start again."
 
 init_memory()
