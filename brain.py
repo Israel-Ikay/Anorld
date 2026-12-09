@@ -1,4 +1,4 @@
-# brain.py - Anorld Brain v2.4 - Knows World, Lives in SA - FIXED for Dec 2026 Gemini 3.x
+# brain.py - Anorld Brain v2.5 - Knows World, Lives in SA - FIXED for Dec 2026 Gemini 3.x
 import os
 import json
 import hashlib
@@ -104,6 +104,13 @@ def get_left(phone, plan):
     day_key = now.strftime("%Y-%m-%d")
     data = load_usage()
     user_data = data.get(phone_key, {"month": month_key, "month_count": 0, "day": day_key, "day_count": 0})
+    # FIXED v2.5: Reset check - same as check_and_use, so USAGE is correct on new day/month
+    if user_data.get("month") != month_key:
+        if plan in ["PRO", "BUSINESS"]:
+            return 50 if plan == "PRO" else 150
+    if user_data.get("day") != day_key:
+        if plan == "ZERO":
+            return 5
     if plan == "PRO":
         return 50 - user_data.get("month_count", 0)
     if plan == "BUSINESS":
