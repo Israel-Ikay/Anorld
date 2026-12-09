@@ -1,9 +1,10 @@
 import os
 import json
 import base64
+import io
 import requests
 from datetime import datetime
-from flask import Flask, request, jsonify, send_from_directory
+from flask import Flask, request, jsonify, send_from_directory, send_file
 
 app = Flask(__name__)
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "Anorld2026")
@@ -26,9 +27,9 @@ except Exception as e:
     def get_usage_text(user): return "You're on ZERO"
     def check_can_ask(user): return True, ""
     def get_reply(message, phone):
-        return f"Sawubona! Brain not loaded: {e}. Check brain.py + pricing.py"
+        print(f"Brain fallback triggered: {e}")
+        return "Sawubona! Eish, Anorld is restarting for 1 minute, please try again now - your question was not used. 🙏"
 
-# FIXED Dec 2026: Use gemini-3.8-flash for voice - 2.0 is dead
 GEMINI_MODEL = "gemini-3.8-flash"
 
 def transcribe_with_gemini(audio_bytes, mime="audio/webm"):
@@ -60,6 +61,95 @@ def transcribe_with_openai(audio_path):
     except Exception as e:
         return None, str(e)
 
+def _clean_text(text):
+    t = (text or "").replace("**", "").replace("## ", "").replace("# ", "")
+    return t
+
+def make_pdf_bytes(title, text):
+    try:
+        from reportlab.lib.pagesizes import A4
+        from reportlab.pdfgen import canvas
+        from reportlab.lib.units import mm
+        buf = io.BytesIO()
+        c = canvas.Canvas(buf, pagesize=A4)
+        width, height = A4
+        y = height - 20*mm
+        c.setFont("Helvetica-Bold", 16)
+        c.drawString(20*mm, y, _clean_text(title)[:70])
+        y -= 10*mm
+        c.setFont("Helvetica", 11)
+        clean = _clean_text(text)
+        lines = []
+        for para in clean.split("\n"):
+            words = para.split()
+            line = ""
+            for w in words:
+                if len(line) + len(w) + 1 > 85:
+                    lines.append(line)
+                    line = w
+                else:
+                    line = (line + " " + w).strip()
+            if line:
+                lines.append(line)
+            lines.append("")
+        for line in lines:
+            if y < 20*mm:
+                c.showPage()
+                c.setFont("Helvetica", 11)
+                y = height - 20*mm
+            c.drawString(20*mm, y, line[:95])
+            y -= 6*mm
+        c.setFont("Helvetica", 8)
+        c.drawString(20*mm, 15*mm, "Created with Anorld AI - Knows The World, Lives In South Africa")
+        c.save()
+        buf.seek(0)
+        return buf
+    except Exception as e:
+        buf = io.BytesIO(_clean_text(title + "\n\n" + text).encode('utf-8', errors='ignore'))
+        buf.seek(0)
+        return buf
+
+def make_docx_bytes(title, text):
+    import docx
+    doc = docx.Document()
+    doc.add_heading(_clean_text(title), level=1)
+    for para in _clean_text(text).split("\n"):
+        if para.strip():
+            doc.add_paragraph(para)
+    doc.add_paragraph("Created with Anorld AI")
+    buf = io.BytesIO()
+    doc.save(buf)
+    buf.seek(0)
+    return buf
+
+@app.route('/api/download-pdf', methods=['POST'])
+def download_pdf():
+    try:
+        data = request.get_json() or {}
+        text = data.get('text') or data.get('content') or ""
+        title = data.get('title') or "Anorld Document"
+        if not text.strip():
+            return jsonify({"error": "No content to download"}), 400
+        buf = make_pdf_bytes(title, text)
+        return send_file(buf, mimetype='application/pdf', as_attachment=True, download_name='Anorld-Document.pdf')
+    except Exception as e:
+        print("PDF error:", e)
+        return jsonify({"error": str(e)}), 500
+
+@app.route('/api/download-docx', methods=['POST'])
+def download_docx():
+    try:
+        data = request.get_json() or {}
+        text = data.get('text') or data.get('content') or ""
+        title = data.get('title') or "Anorld Document"
+        if not text.strip():
+            return jsonify({"error": "No content to download"}), 400
+        buf = make_docx_bytes(title, text)
+        return send_file(buf, mimetype='application/vnd.openxmlformats-officedocument.wordprocessingml.document', as_attachment=True, download_name='Anorld-Document.docx')
+    except Exception as e:
+        print("DOCX error:", e)
+        return jsonify({"error": str(e)}), 500
+
 @app.route('/api/chat', methods=['POST'])
 def api_chat():
     try:
@@ -74,6 +164,21 @@ def api_chat():
             return jsonify({"reply": MENU_TEXT, "plan": "ZERO", "left": get_left(phone, "ZERO")})
         if low in ["usage", "usages", "how many left", "left", "how many do i have left"]:
             return jsonify({"reply": get_usage_text(user), "plan": "ZERO", "left": get_left(phone, "ZERO")})
+        # PRO / BUSINESS - UNDER MAINTENANCE - FREE, does NOT use a question
+        if low in ["pro", "buy pro", "upgrade", "upgrade to pro", "get pro", "pro r25", "business", "buy business", "upgrade to business", "business r50", "pay", "buy", "upgrade to business r50", "upgrade to pro r25"]:
+            return jsonify({"reply": """⚠️ ANORLD PRO / BUSINESS - Currently Under Maintenance
+
+Eish, thanks for wanting to upgrade! 🙏
+
+PRO R25 and BUSINESS R50 payments are currently under maintenance while we connect our new secure payment system. 
+
+You are still on ZERO - FREE for now:
+✅ 10 free questions per day
+✅ 1 free voice + 1 free upload per day
+
+We will announce here as soon as PRO is back online. No need to pay anyone on WhatsApp - please don't send money to anyone claiming to be Anorld.
+
+Type MENU to go back, or just ask your question right here.""", "plan": "ZERO", "left": get_left(phone, "ZERO")})
         can, msg = check_can_ask(user)
         if not can:
             return jsonify({"reply": msg, "plan": "ZERO", "left": 0})
