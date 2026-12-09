@@ -1,14 +1,15 @@
+# app.py - Anorld App v2.3 - Knows World, Lives in SA
 import os, requests, time, hmac, hashlib, collections, base64
 from flask import Flask, request, jsonify
 from memory import get_user, save_user, save_chat, get_history, forget_user, increment_questions
 from agents import search_papers, search_sa_news, search_sa_prices, detect_language
-from brain import anorld_think, get_left, get_trial_left, check_and_use
+from brain import anorld_think, get_left, check_trial
 from pricing import MENU_TEXT, check_can_ask, is_code_question, check_code_limit
 from auto_pay import get_payfast_link, verify_payfast, handle_payfast_payment
 from research import search_research
 from openai import OpenAI
 
-openai_client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+anorld_client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
 app = Flask(__name__)
 WHATSAPP_TOKEN = os.getenv("WHATSAPP_TOKEN")
 PHONE_NUMBER_ID = os.getenv("PHONE_NUMBER_ID")
@@ -62,13 +63,11 @@ def send_whatsapp(to, text):
 # ---------- WHATSAPP MEDIA DOWNLOAD ----------
 def download_whatsapp_media(media_id):
     try:
-        # 1. Get media URL
         r = requests.get(f"https://graph.facebook.com/v18.0/{media_id}", headers={"Authorization": f"Bearer {WHATSAPP_TOKEN}"}, timeout=15)
         url = r.json().get("url")
         if not url:
             print(f"Media URL failed: {r.text}")
             return None, None
-        # 2. Download bytes
         r2 = requests.get(url, headers={"Authorization": f"Bearer {WHATSAPP_TOKEN}"}, timeout=30)
         mime = r2.headers.get("Content-Type", "")
         return r2.content, mime
@@ -81,10 +80,10 @@ def transcribe_bytes(audio_bytes, filename="voice.ogg"):
     try:
         with open(tmp, "wb") as f: f.write(audio_bytes)
         with open(tmp, "rb") as f:
-            t = openai_client.audio.transcriptions.create(model="whisper-1", file=f)
+            t = anorld_client.audio.transcriptions.create(model="whisper-1", file=f)
         return t.text
     except Exception as e:
-        print(f"Whisper failed: {e}")
+        print(f"Voice transcribe failed: {e}")
         return ""
     finally:
         try: os.remove(tmp)
@@ -110,7 +109,7 @@ def extract_pdf_bytes(pdf_bytes):
 def extract_image_bytes(img_bytes, mime="image/jpeg"):
     try:
         b64 = base64.b64encode(img_bytes).decode()
-        resp = openai_client.chat.completions.create(
+        resp = anorld_client.chat.completions.create(
             model="gpt-4o-mini",
             messages=[{"role": "user", "content": [
                 {"type": "text", "text": "Read this image fully. Transcribe all text, describe tables, handwriting, questions, diagrams. Be exact. If homework, copy question word for word."},
@@ -123,7 +122,7 @@ def extract_image_bytes(img_bytes, mime="image/jpeg"):
         print(f"Image read failed: {e}")
         return ""
 
-# --- FIXED: Show chat.html website ---
+# --- Show chat.html website ---
 @app.route("/", methods=["GET"])
 def home():
     try:
@@ -138,7 +137,7 @@ def home():
         html = html.replace("__FIREBASE_MEASUREMENT_ID__", os.getenv("FIREBASE_MEASUREMENT_ID", ""))
         return html
     except FileNotFoundError:
-        return "Anorld AI v2.1.2 is LIVE on WhatsApp. Knows The World, Lives In South Africa."
+        return "Anorld AI v2.3 is LIVE on WhatsApp. Knows The World, Lives In South Africa."
 
 @app.route("/webhook", methods=["GET"])
 def verify():
@@ -156,7 +155,7 @@ def payfast_notify():
     success, plan, phone = handle_payfast_payment(data)
     if success:
         limit_text = "50 questions per month" if plan == "PRO" else "150 questions per month" if plan == "BUSINESS" else "5 questions per day"
-        send_whatsapp(phone, f"PAYMENT RECEIVED!\n\nYou are now ANORLD {plan} - {limit_text} + Full code!\nNo code needed. I unlocked you automatically.\n\nAsk me anything. From NSFAS to NASA.")
+        send_whatsapp(phone, f"PAYMENT RECEIVED!\n\nYou're now ANORLD {plan} - {limit_text} + Full code!\nNo code needed. I unlocked you automatically.\n\nAsk me anything. From NSFAS to NASA.")
         return "OK", 200
     return "Failed", 400
 
@@ -187,7 +186,7 @@ def api_chat():
         link = get_payfast_link(phone, "BUSINESS")
         return jsonify({"reply": f"Sharp! ANORLD BUSINESS - R50/month\n\nFor Spaza / Church / School / Clinic\n150 questions TOTAL per month - Text + Voice + Upload share same 150 + Posters + POPIA forms\n\nPay here:\n{link}\n\nAfter you pay, I unlock you AUTOMATICALLY.", "left": get_left(phone, plan), "plan": plan})
     if text_lower == "zero":
-        return jsonify({"reply": "You are on ANORLD ZERO - 5 TOTAL per day (Text + 1 Voice trial + 1 Upload trial). Type MENU to upgrade to PRO.", "left": get_left(phone, plan), "plan": plan})
+        return jsonify({"reply": "You're on ANORLD ZERO - 5 TOTAL per day (Text + 1 Voice trial + 1 Upload trial). Type MENU to upgrade to PRO.", "left": get_left(phone, plan), "plan": plan})
     if text_lower in ["forget me", "delete me", "forget", "delete my data"]:
         return jsonify({"reply": forget_user(phone), "left": 0, "plan": plan})
     can_ask, limit_msg = check_can_ask(user)
@@ -204,12 +203,12 @@ def api_chat():
     papers = search_research(text) if len(text) > 5 else search_papers(text)
     news = search_sa_news(text)
     prices = search_sa_prices(text)
-    reply = anorld_think(text, papers, news, prices, user, history, kind="text")
+    reply = anorld_think(text, papers, news, prices, user, history, message_type="text")
     save_chat(phone, "user", text)
     increment_questions(phone, is_code=is_code_question(text))
     save_chat(phone, "assistant", reply)
     left = get_left(phone, plan)
-    return jsonify({"reply": reply, "left": left, "plan": plan, "trial": get_trial_left(phone)})
+    return jsonify({"reply": reply, "left": left, "plan": plan})
 
 # ---------- WEB: UPLOAD (PDF / IMAGE / TXT) ----------
 @app.route("/api/upload", methods=["POST"])
@@ -221,19 +220,14 @@ def api_upload():
         user = get_user(phone)
     user["platform"] = "Web"
     plan = user.get("plan") or "ZERO"
-    allowed, limit, used, _, reason = check_and_use(phone, plan, kind="upload")
-    if not allowed:
-        if reason == "upload_trial_used":
-            return jsonify({"error": "🔒 You used your 1 free Upload trial today. Upgrade to PRO R25 for 50 Upload + Text + Voice per month. Type PRO."}), 403
-        return jsonify({"error": f"You used all {limit} questions. Type MENU to upgrade."}), 403
     file = request.files.get("file")
     if not file:
         return jsonify({"error": "No file uploaded."}), 400
     filename = file.filename or "upload"
     user_prompt = request.form.get("prompt") or "Summarize this file for me, explain in simple SA English, and answer any questions in it."
     fname = filename.lower()
-    extracted = ""
     raw = file.read()
+    extracted = ""
     if fname.endswith(".pdf"):
         extracted = extract_pdf_bytes(raw)
         if not extracted:
@@ -248,7 +242,8 @@ def api_upload():
     full_q = f"User uploaded file: {filename}\n\nFILE CONTENT:\n{extracted}\n\nUSER QUESTION: {user_prompt}\n\nAnswer based on file content. If homework, explain step by step."
     papers = search_research(user_prompt)
     history = get_history(phone, limit=5)
-    reply = anorld_think(full_q, papers, "", "", user, history, kind="upload", already_counted=True)
+    # brain.py counts + trial check - do NOT call check_and_use here or it double-counts
+    reply = anorld_think(full_q, papers, "", "", user, history, message_type="upload")
     save_chat(phone, "user", f"[Uploaded {filename}] {user_prompt}")
     save_chat(phone, "assistant", reply)
     return jsonify({"reply": reply, "plan": plan, "left": get_left(phone, plan)})
@@ -263,11 +258,6 @@ def api_voice():
         user = get_user(phone)
     user["platform"] = "Web"
     plan = user.get("plan") or "ZERO"
-    allowed, limit, used, _, reason = check_and_use(phone, plan, kind="voice")
-    if not allowed:
-        if reason == "voice_trial_used":
-            return jsonify({"error": "🔒 You used your 1 free Voice trial today. Upgrade to PRO R25 for 50 Voice + Text + Upload per month. Type PRO."}), 403
-        return jsonify({"error": f"You used all {limit} questions. Type MENU to upgrade."}), 403
     audio = request.files.get("audio")
     transcript = request.form.get("transcript") or ""
     if audio and not transcript:
@@ -276,7 +266,7 @@ def api_voice():
     if not transcript or len(transcript.strip()) < 2:
         return jsonify({"error": "I couldn't hear that clearly - try again, speak closer to mic."}), 400
     papers = search_research(transcript)
-    reply = anorld_think(transcript, papers, "", "", user, get_history(phone, limit=5), kind="voice", already_counted=True)
+    reply = anorld_think(transcript, papers, "", "", user, get_history(phone, limit=5), message_type="voice")
     save_chat(phone, "user", f"[Voice] {transcript}")
     save_chat(phone, "assistant", reply)
     return jsonify({"reply": reply, "plan": plan, "left": get_left(phone, plan), "transcript": transcript})
@@ -289,7 +279,7 @@ def api_usage():
         save_user(phone)
         user = get_user(phone)
     plan = user.get("plan") or "ZERO"
-    return jsonify({"plan": plan, "left": get_left(phone, plan), "trial": get_trial_left(phone)})
+    return jsonify({"plan": plan, "left": get_left(phone, plan)})
 
 @app.route("/chat", methods=["POST"])
 def web_chat():
@@ -306,7 +296,7 @@ def web_chat():
     papers = search_research(text)
     news = search_sa_news(text)
     prices = search_sa_prices(text)
-    reply = anorld_think(text, papers, news, prices, user, history, kind="text")
+    reply = anorld_think(text, papers, news, prices, user, history, message_type="text")
     save_chat(phone, "user", text)
     save_chat(phone, "assistant", reply)
     left = get_left(phone, plan)
@@ -340,7 +330,7 @@ def webhook():
             welcome = (
                 "Sawubona! Dumela! Thobela! Hallo! Avuxeni!\n"
                 "I am Anorld - Knows The World, Lives In South Africa.\n\n"
-                "You are on ANORLD ZERO (Free)\n"
+                "You're on ANORLD ZERO (Free)\n"
                 "5 TOTAL questions per day - Text + 1 Voice trial + 1 Upload trial\n"
                 "All 11 languages\n"
                 "News + March and March + Current Affairs\n\n"
@@ -366,17 +356,10 @@ def webhook():
             if not transcript:
                 send_whatsapp(phone, "I couldn't hear that clearly - speak closer to mic and try again.")
                 return jsonify({"status": "ok"})
-            allowed, limit, used, _, reason = check_and_use(phone, user.get("plan") or "ZERO", kind="voice")
-            if not allowed:
-                if reason == "voice_trial_used":
-                    send_whatsapp(phone, "🔒 You used your 1 free Voice trial today. Upgrade to PRO R25 for 50 Voice + Text + Upload per month. Type PRO.")
-                else:
-                    send_whatsapp(phone, f"You used all {limit} questions. Type MENU to upgrade.")
-                return jsonify({"status": "ok"})
             save_chat(phone, "user", f"[Voice] {transcript}")
             history = get_history(phone, limit=5)
             papers = search_research(transcript)
-            reply = anorld_think(transcript, papers, "", "", user, history, kind="voice", already_counted=True)
+            reply = anorld_think(transcript, papers, "", "", user, history, message_type="voice")
             save_chat(phone, "assistant", reply)
             send_whatsapp(phone, f"🎤 You said: \"{transcript}\"\n\n{reply}")
             return jsonify({"status": "ok"})
@@ -391,13 +374,6 @@ def webhook():
             if not file_bytes:
                 send_whatsapp(phone, "Eish, I couldn't download your file. Try sending it again.")
                 return jsonify({"status": "ok"})
-            allowed, limit, used, _, reason = check_and_use(phone, user.get("plan") or "ZERO", kind="upload")
-            if not allowed:
-                if reason == "upload_trial_used":
-                    send_whatsapp(phone, "🔒 You used your 1 free Upload trial today. Upgrade to PRO R25 for 50 Upload + Text + Voice per month. Type PRO.")
-                else:
-                    send_whatsapp(phone, f"You used all {limit} questions. Type MENU to upgrade.")
-                return jsonify({"status": "ok"})
             extracted = ""
             if "pdf" in mime_in or filename.lower().endswith(".pdf"):
                 extracted = extract_pdf_bytes(file_bytes)
@@ -406,7 +382,6 @@ def webhook():
             elif "text" in mime_in or filename.lower().endswith((".txt", ".csv")):
                 extracted = file_bytes.decode(errors="ignore")[:8000]
             else:
-                # Try image first
                 extracted = extract_image_bytes(file_bytes, mime or "image/jpeg") or extract_pdf_bytes(file_bytes)
             if not extracted:
                 send_whatsapp(phone, "I couldn't read that file - try a clearer photo or PDF.")
@@ -414,12 +389,12 @@ def webhook():
             save_chat(phone, "user", f"[Uploaded {filename}]")
             history = get_history(phone, limit=5)
             papers = search_research(f"File {filename}")
-            reply = anorld_think(f"User uploaded file: {filename}\n\nFILE CONTENT:\n{extracted}\n\nUSER QUESTION: Summarize this file, explain in simple SA English, answer any questions in it.", papers, "", "", user, history, kind="upload", already_counted=True)
+            reply = anorld_think(f"User uploaded file: {filename}\n\nFILE CONTENT:\n{extracted}\n\nUSER QUESTION: Summarize this file, explain in simple SA English, answer any questions in it.", papers, "", "", user, history, message_type="upload")
             save_chat(phone, "assistant", reply)
             send_whatsapp(phone, reply)
             return jsonify({"status": "ok"})
 
-        # ===== TEXT (existing logic) =====
+        # ===== TEXT =====
         if msg_type != "text":
             return jsonify({"status": "ok"})
         user_text = msg["text"]["body"]
@@ -432,7 +407,7 @@ def webhook():
             parts = user_text.split(",")
             save_user(phone, name=parts[0].strip(), province=parts[1].strip())
             save_chat(phone, "user", user_text)
-            send_whatsapp(phone, f"Sharp sharp {parts[0].strip()} from {parts[1].strip()}! I remember you now. You are on {user['plan']}. Ask me anything. Type MENU for PRO.")
+            send_whatsapp(phone, f"Sharp sharp {parts[0].strip()} from {parts[1].strip()}! I remember you now. You're on {user['plan']}. Ask me anything. Type MENU for PRO.")
             return jsonify({"status": "ok"})
         if text_lower == "menu":
             send_whatsapp(phone, MENU_TEXT)
@@ -450,7 +425,7 @@ def webhook():
             send_whatsapp(phone, f"Sharp! ANORLD BUSINESS - R50/month\n\nFor Spaza / Church / School / Clinic\n150 questions TOTAL per month - Text + Voice + Upload share same 150 + Posters + POPIA forms\n\nPay here:\n{link}\n\nAfter you pay, I unlock you AUTOMATICALLY.")
             return jsonify({"status": "ok"})
         if text_lower == "zero":
-            send_whatsapp(phone, "You are on ANORLD ZERO - 5 TOTAL per day (Text + 1 Voice trial + 1 Upload trial). Type MENU to upgrade to PRO.")
+            send_whatsapp(phone, "You're on ANORLD ZERO - 5 TOTAL per day (Text + 1 Voice trial + 1 Upload trial). Type MENU to upgrade to PRO.")
             return jsonify({"status": "ok"})
         if "news march" in text_lower or "march and march" in text_lower or text_lower == "explain march":
             send_whatsapp(phone, "Searching latest March and March news... I will be back in 10 seconds")
@@ -479,7 +454,7 @@ def webhook():
         papers = search_research(user_text)
         news = search_sa_news(user_text)
         prices = search_sa_prices(user_text)
-        reply = anorld_think(user_text, papers, news, prices, user, history, kind="text")
+        reply = anorld_think(user_text, papers, news, prices, user, history, message_type="text")
         increment_questions(phone, is_code=is_code_question(user_text))
         save_chat(phone, "assistant", reply)
         send_whatsapp(phone, reply)
