@@ -5,25 +5,41 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Anorld AI - Chat</title>
 <style>
-*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#0f172a;color:#fff;display:flex;flex-direction:column;height:100vh}
-header{background:#1e293b;padding:14px;text-align:center;font-weight:bold;font-size:18px}
-#login{max-width:400px;margin:auto;background:#1e293b;padding:20px;border-radius:12px;width:90%}
-input{width:100%;padding:12px;margin:8px 0;border-radius:8px;border:none;font-size:16px}
-button{width:100%;padding:12px;background:#22c55e;border:none;border-radius:8px;font-weight:bold;font-size:16px;cursor:pointer}
-#guestBtn{background:#334155;color:#fff;margin-top:10px}
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#EEF1FF;color:#1e1b4b;display:flex;flex-direction:column;height:100vh}
+/* HEAD - Whole layer = your light blue button color */
+header{background:#D6DEFF;padding:12px 14px;display:flex;align-items:center;gap:10px;color:#1e1b4b}
+#login{max-width:400px;margin:auto;background:#fff;padding:20px;border-radius:16px;width:90%;box-shadow:0 4px 20px rgba(0,0,0,0.08)}
+input{width:100%;padding:12px;margin:8px 0;border-radius:10px;border:1px solid #D6DEFF;background:#F8F9FF;font-size:16px;color:#1e1b4b}
+button{width:100%;padding:12px;background:#D6DEFF;border:none;border-radius:12px;font-weight:bold;font-size:16px;cursor:pointer;color:#1e1b4b}
+button:active{background:#B8C6FF}
+#guestBtn{background:#EEF1FF;color:#1e1b4b;margin-top:10px;border:1px solid #D6DEFF}
 #chat{display:none;flex-direction:column;flex:1}
-#messages{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
-.msg{background:#334155;padding:10px;border-radius:10px;max-width:80%;white-space:pre-wrap}
-.me{background:#22c55e;color:#000;align-self:flex-end}
-#inputRow{display:flex;gap:6px;padding:10px;background:#1e293b;align-items:center}
-#inputRow input{flex:1}
-#inputRow button{width:60px;padding:12px 6px;font-size:20px}
-#planBar{background:#0f172a;padding:8px 12px;font-size:13px;color:#94a3b8;text-align:center}
-small{color:#94a3b8}
+#messages{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px;background:#EEF1FF}
+.msg{background:#fff;padding:10px 12px;border-radius:14px;max-width:80%;white-space:pre-wrap;color:#1e1b4b;box-shadow:0 1px 4px rgba(0,0,0,0.05)}
+.me{background:#D6DEFF;color:#1e1b4b;align-self:flex-end}
+#inputRow{display:flex;gap:6px;padding:8px;background:#EEF1FF;align-items:center}
+#pill{flex:1;display:flex;align-items:center;gap:8px;background:#fff;border-radius:30px;padding:6px 10px;box-shadow:0 1px 4px rgba(0,0,0,0.06)}
+#pill span{font-size:22px;cursor:pointer}
+#msgInput{flex:1;border:none !important;background:transparent !important;margin:0 !important;padding:10px 4px !important;font-size:16px;outline:none}
+.iconBtn{background:transparent !important;border:none !important;font-size:24px !important;cursor:pointer;padding:4px !important;width:auto !important;color:#8696a0}
+#voiceBtn{width:52px !important;height:52px !important;border-radius:50% !important;background:#D6DEFF !important;color:#1e1b4b !important;font-size:24px !important;display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 2px 8px rgba(0,0,0,0.15)}
+#voiceBtn:active{background:#B8C6FF !important}
+#planBar{background:#D6DEFF;padding:8px 12px;font-size:13px;color:#1e1b4b;text-align:center;font-weight:bold}
+small{color:#64748b}
+#copyright{text-align:center;font-size:12px;color:#94a3b8;padding:12px;line-height:1.5}
 </style>
 </head>
 <body>
-<header>Anorld AI - Secure Chat</header>
+<!-- HEAD - Whole layer light blue #D6DEFF, with tagline -->
+<header>
+  <div style="width:44px;height:44px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:22px;color:#1e1b4b;flex-shrink:0">A</div>
+  <div style="flex:1;text-align:left;line-height:1.2">
+    <div style="font-weight:bold;font-size:19px">ANORLD AI - Secure Chat</div>
+    <div style="font-size:12px;color:#475569">Knows The World, Lives In South Africa</div>
+  </div>
+  <div style="font-size:20px">🔒</div>
+</header>
+
 <div id="login">
 <h3>Login with Phone</h3>
 <p><small>Enter +27 number, we send real SMS code</small></p>
@@ -38,17 +54,31 @@ small{color:#94a3b8}
 <button id="guestBtn">Continue as Guest</button>
 <p><small>Guest = 5 free questions / day. No SMS needed. Type MENU to see PRO.</small></p>
 </div>
+
 <div id="chat">
 <div id="planBar">You're on ZERO - 5 TOTAL / day (Text + 1 Voice + 1 Upload)</div>
 <div id="messages"></div>
 <div id="inputRow">
-<input id="msgInput" placeholder="Type message...">
-<button id="uploadBtn" title="Upload PDF / Photo">📎</button>
-<input type="file" id="fileInput" accept=".pdf,.jpg,.jpeg,.png,.webp,.txt,.csv,.md" style="display:none">
-<button id="voiceBtn" title="Voice Note">🎤</button>
-<button id="sendMsgBtn">Send</button>
+  <div id="pill">
+    <span>😊</span>
+    <input id="msgInput" placeholder="Message">
+    <button class="iconBtn" id="uploadBtn" title="Upload PDF / Photo - Pin">📎</button>
+    <input type="file" id="fileInput" accept=".pdf,.jpg,.jpeg,.png,.webp,.txt,.csv,.md" style="display:none">
+    <button class="iconBtn" id="cameraBtn" title="Take Photo">📷</button>
+    <input type="file" id="cameraInput" accept="image/*" capture="environment" style="display:none">
+  </div>
+  <button id="voiceBtn" title="Voice Note">🎤</button>
+  <button id="sendMsgBtn" style="display:none">Send</button>
 </div>
 </div>
+
+<!-- COPYRIGHT - Bottom of page, where it always goes -->
+<div id="copyright">
+© 2026 Anorld AI. All rights reserved.<br>
+Knows The World, Lives In South Africa.<br>
+POPIA Compliant • Made in Limpopo, South Africa
+</div>
+
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, RecaptchaVerifier, signInWithPhoneNumber } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
@@ -124,19 +154,13 @@ document.getElementById('verifyBtn').onclick = async () => {
     addMsg("Welcome! You're verified: " + currentPhone, false);
   }catch(e){ alert('Wrong code: '+e.message); }
 };
-document.getElementById('sendMsgBtn').onclick = () => {
-  const inp=document.getElementById('msgInput'); if(!inp.value) return;
-  const txt = inp.value; inp.value='';
-  sendToAnorld(txt);
-};
-document.getElementById('msgInput').addEventListener('keydown', (e)=>{ if(e.key==='Enter'){ document.getElementById('sendMsgBtn').click(); } });
+document.getElementById('msgInput').addEventListener('keydown', (e)=>{ if(e.key==='Enter'){ const txt=e.target.value.trim(); if(!txt) return; e.target.value=''; sendToAnorld(txt); } });
 
-// ---------- UPLOAD: PDF / Photo ----------
+// ---------- UPLOAD: PIN / PAPERCLIP ----------
 document.getElementById('uploadBtn').onclick = () => {
   document.getElementById('fileInput').click();
 };
-document.getElementById('fileInput').onchange = async (e) => {
-  const file = e.target.files[0];
+async function handleFile(file){
   if(!file) return;
   const prompt = prompt("What do you want me to do with this file?", "Summarize this file for me, explain in simple SA English") || "Summarize this file for me";
   addMsg(`📎 Uploaded: ${file.name} - ${prompt}`, true);
@@ -151,10 +175,12 @@ document.getElementById('fileInput').onchange = async (e) => {
     if(data.reply){ addMsg(data.reply, false); updatePlanBar(data); }
     else { addMsg(data.error || "Eish, I couldn't read that file.", false); }
   }catch(err){ addMsg("Eish, upload failed. Try again.", false); }
-  e.target.value = "";
-};
+}
+document.getElementById('fileInput').onchange = (e) => { handleFile(e.target.files[0]); e.target.value=""; };
+document.getElementById('cameraBtn').onclick = () => { document.getElementById('cameraInput').click(); };
+document.getElementById('cameraInput').onchange = (e) => { handleFile(e.target.files[0]); e.target.value=""; };
 
-// ---------- VOICE: Hold to Record ----------
+// ---------- VOICE: Light Blue Circle with Mic ----------
 document.getElementById('voiceBtn').onclick = async () => {
   if(mediaRecorder && mediaRecorder.state === "recording"){
     mediaRecorder.stop();
