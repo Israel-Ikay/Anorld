@@ -1,466 +1,149 @@
-# app.py - Anorld App v2.3 - Knows World, Lives in SA
-import os, requests, time, hmac, hashlib, collections, base64
-from flask import Flask, request, jsonify
-from memory import get_user, save_user, save_chat, get_history, forget_user, increment_questions
-from agents import search_papers, search_sa_news, search_sa_prices, detect_language
-from brain import anorld_think, get_left, check_trial
-from pricing import MENU_TEXT, check_can_ask, is_code_question, check_code_limit
-from auto_pay import get_payfast_link, verify_payfast, handle_payfast_payment
-from research import search_research
-from openai import OpenAI
-
-anorld_client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
-app = Flask(__name__)
-WHATSAPP_TOKEN = os.getenv("WHATSAPP_TOKEN")
-PHONE_NUMBER_ID = os.getenv("PHONE_NUMBER_ID")
-VERIFY_TOKEN = os.getenv("VERIFY_TOKEN", "anorld123")
-WHATSAPP_APP_SECRET = os.getenv("WHATSAPP_APP_SECRET", "")
-
-RATE_LIMIT = {}
-RATE_MAX = 10
-RATE_WINDOW = 60
-
-def is_rate_limited(phone):
-    now = time.time()
-    q = RATE_LIMIT.get(phone, collections.deque())
-    while q and now - q[0] > RATE_WINDOW:
-        q.popleft()
-    if len(q) >= RATE_MAX:
-        return True
-    q.append(now)
-    RATE_LIMIT[phone] = q
-    return False
-
-def verify_whatsapp_signature():
-    if not WHATSAPP_APP_SECRET:
-        print("WARNING: WHATSAPP_APP_SECRET not set - signature check skipped")
-        return True
-    signature = request.headers.get("X-Hub-Signature-256", "")
-    if not signature.startswith("sha256="):
-        print("SECURITY: Blocked webhook - no signature")
-        return False
-    expected = "sha256=" + hmac.new(WHATSAPP_APP_SECRET.encode(), request.get_data(), hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(expected, signature):
-        print("SECURITY: Blocked webhook - bad signature")
-        return False
-    return True
-
-def is_sa_number(phone):
-    if phone.startswith("27") and len(phone) == 11:
-        return True
-    if phone.startswith("0") and len(phone) == 10:
-        return True
-    return False
-
-def send_whatsapp(to, text):
-    url = f"https://graph.facebook.com/v18.0/{PHONE_NUMBER_ID}/messages"
-    headers = {"Authorization": f"Bearer {WHATSAPP_TOKEN}", "Content-Type": "application/json"}
-    chunks = [text[i:i+3500] for i in range(0, len(text), 3500)]
-    for chunk in chunks:
-        data = {"messaging_product": "whatsapp", "to": to, "type": "text", "text": {"body": chunk}}
-        requests.post(url, headers=headers, json=data)
-
-# ---------- WHATSAPP MEDIA DOWNLOAD ----------
-def download_whatsapp_media(media_id):
-    try:
-        r = requests.get(f"https://graph.facebook.com/v18.0/{media_id}", headers={"Authorization": f"Bearer {WHATSAPP_TOKEN}"}, timeout=15)
-        url = r.json().get("url")
-        if not url:
-            print(f"Media URL failed: {r.text}")
-            return None, None
-        r2 = requests.get(url, headers={"Authorization": f"Bearer {WHATSAPP_TOKEN}"}, timeout=30)
-        mime = r2.headers.get("Content-Type", "")
-        return r2.content, mime
-    except Exception as e:
-        print(f"Download media failed: {e}")
-        return None, None
-
-def transcribe_bytes(audio_bytes, filename="voice.ogg"):
-    tmp = f"/tmp/voice_{hashlib.sha256(filename.encode()).hexdigest()[:10]}.ogg"
-    try:
-        with open(tmp, "wb") as f: f.write(audio_bytes)
-        with open(tmp, "rb") as f:
-            t = anorld_client.audio.transcriptions.create(model="whisper-1", file=f)
-        return t.text
-    except Exception as e:
-        print(f"Voice transcribe failed: {e}")
-        return ""
-    finally:
-        try: os.remove(tmp)
-        except: pass
-
-def extract_pdf_bytes(pdf_bytes):
-    try:
-        import fitz
-        tmp = "/tmp/upload.pdf"
-        with open(tmp, "wb") as f: f.write(pdf_bytes)
-        doc = fitz.open(tmp)
-        text = ""
-        for page in doc:
-            text += page.get_text() + "\n"
-        doc.close()
-        try: os.remove(tmp)
-        except: pass
-        return text[:8000]
-    except Exception as e:
-        print(f"PDF extract failed: {e}")
-        return ""
-
-def extract_image_bytes(img_bytes, mime="image/jpeg"):
-    try:
-        b64 = base64.b64encode(img_bytes).decode()
-        resp = anorld_client.chat.completions.create(
-            model="gpt-4o-mini",
-            messages=[{"role": "user", "content": [
-                {"type": "text", "text": "Read this image fully. Transcribe all text, describe tables, handwriting, questions, diagrams. Be exact. If homework, copy question word for word."},
-                {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{b64}"}}
-            ]}],
-            max_tokens=1000
-        )
-        return resp.choices[0].message.content
-    except Exception as e:
-        print(f"Image read failed: {e}")
-        return ""
-
-# --- Show chat.html website ---
-@app.route("/", methods=["GET"])
-def home():
-    try:
-        with open("chat.html", "r", encoding="utf-8") as f:
-            html = f.read()
-        html = html.replace("__FIREBASE_API_KEY__", os.getenv("FIREBASE_API_KEY", ""))
-        html = html.replace("__FIREBASE_AUTH_DOMAIN__", os.getenv("FIREBASE_AUTH_DOMAIN", ""))
-        html = html.replace("__FIREBASE_PROJECT_ID__", os.getenv("FIREBASE_PROJECT_ID", ""))
-        html = html.replace("__FIREBASE_STORAGE_BUCKET__", os.getenv("FIREBASE_STORAGE_BUCKET", ""))
-        html = html.replace("__FIREBASE_MESSAGING_SENDER_ID__", os.getenv("FIREBASE_MESSAGING_SENDER_ID", ""))
-        html = html.replace("__FIREBASE_APP_ID__", os.getenv("FIREBASE_APP_ID", ""))
-        html = html.replace("__FIREBASE_MEASUREMENT_ID__", os.getenv("FIREBASE_MEASUREMENT_ID", ""))
-        return html
-    except FileNotFoundError:
-        return "Anorld AI v2.3 is LIVE on WhatsApp. Knows The World, Lives In South Africa."
-
-@app.route("/webhook", methods=["GET"])
-def verify():
-    if request.args.get("hub.verify_token") == VERIFY_TOKEN:
-        return request.args.get("hub.challenge")
-    return "Wrong token", 403
-
-@app.route("/payfast-notify", methods=["POST"])
-def payfast_notify():
-    data = request.form.to_dict()
-    print("PayFast Notify:", data)
-    if not verify_payfast(data):
-        print("PayFast signature FAILED")
-        return "Invalid", 400
-    success, plan, phone = handle_payfast_payment(data)
-    if success:
-        limit_text = "50 questions per month" if plan == "PRO" else "150 questions per month" if plan == "BUSINESS" else "5 questions per day"
-        send_whatsapp(phone, f"PAYMENT RECEIVED!\n\nYou're now ANORLD {plan} - {limit_text} + Full code!\nNo code needed. I unlocked you automatically.\n\nAsk me anything. From NSFAS to NASA.")
-        return "OK", 200
-    return "Failed", 400
-
-# ---------- WEB: CHAT ----------
-@app.route("/api/chat", methods=["POST"])
-def api_chat():
-    data = request.json or {}
-    text = data.get("message") or data.get("text") or ""
-    phone = data.get("phone") or "web-guest"
-    if not text:
-        return jsonify({"reply": "Type something first."})
-    text_lower = text.lower().strip()
-    user = get_user(phone)
-    if not user:
-        save_user(phone)
-        user = get_user(phone)
-    user["platform"] = "Web"
-    plan = user.get("plan") or "ZERO"
-    if text_lower == "menu":
-        return jsonify({"reply": MENU_TEXT, "left": get_left(phone, plan), "plan": plan})
-    if text_lower == "usage":
-        from pricing import get_usage_text
-        return jsonify({"reply": get_usage_text(user), "left": get_left(phone, plan), "plan": plan})
-    if text_lower == "pro":
-        link = get_payfast_link(phone, "PRO")
-        return jsonify({"reply": f"Sharp! ANORLD PRO - R25/month\n\n50 questions TOTAL per month - Text + Voice + Upload share same 50\nFull code, no 20 line limit + Working research links\n\nPay here:\n{link}\n\nAfter you pay, I will unlock you AUTOMATICALLY in 10 seconds.\n\nNo sign-in. No password. Your number is your account.", "left": get_left(phone, plan), "plan": plan})
-    if text_lower == "business":
-        link = get_payfast_link(phone, "BUSINESS")
-        return jsonify({"reply": f"Sharp! ANORLD BUSINESS - R50/month\n\nFor Spaza / Church / School / Clinic\n150 questions TOTAL per month - Text + Voice + Upload share same 150 + Posters + POPIA forms\n\nPay here:\n{link}\n\nAfter you pay, I unlock you AUTOMATICALLY.", "left": get_left(phone, plan), "plan": plan})
-    if text_lower == "zero":
-        return jsonify({"reply": "You're on ANORLD ZERO - 5 TOTAL per day (Text + 1 Voice trial + 1 Upload trial). Type MENU to upgrade to PRO.", "left": get_left(phone, plan), "plan": plan})
-    if text_lower in ["forget me", "delete me", "forget", "delete my data"]:
-        return jsonify({"reply": forget_user(phone), "left": 0, "plan": plan})
-    can_ask, limit_msg = check_can_ask(user)
-    if not can_ask:
-        return jsonify({"reply": limit_msg, "left": 0, "plan": plan})
-    if is_code_question(text):
-        can_code, code_msg = check_code_limit(user)
-        if not can_code:
-            return jsonify({"reply": code_msg, "left": get_left(phone, plan), "plan": plan})
-    lang = detect_language(text)
-    if lang != "English":
-        save_user(phone, language=lang)
-    history = get_history(phone, limit=5)
-    papers = search_research(text) if len(text) > 5 else search_papers(text)
-    news = search_sa_news(text)
-    prices = search_sa_prices(text)
-    reply = anorld_think(text, papers, news, prices, user, history, message_type="text")
-    save_chat(phone, "user", text)
-    increment_questions(phone, is_code=is_code_question(text))
-    save_chat(phone, "assistant", reply)
-    left = get_left(phone, plan)
-    return jsonify({"reply": reply, "left": left, "plan": plan})
-
-# ---------- WEB: UPLOAD (PDF / IMAGE / TXT) ----------
-@app.route("/api/upload", methods=["POST"])
-def api_upload():
-    phone = request.form.get("phone") or "web-guest"
-    user = get_user(phone)
-    if not user:
-        save_user(phone)
-        user = get_user(phone)
-    user["platform"] = "Web"
-    plan = user.get("plan") or "ZERO"
-    file = request.files.get("file")
-    if not file:
-        return jsonify({"error": "No file uploaded."}), 400
-    filename = file.filename or "upload"
-    user_prompt = request.form.get("prompt") or "Summarize this file for me, explain in simple SA English, and answer any questions in it."
-    fname = filename.lower()
-    raw = file.read()
-    extracted = ""
-    if fname.endswith(".pdf"):
-        extracted = extract_pdf_bytes(raw)
-        if not extracted:
-            return jsonify({"error": "I couldn't read that PDF - it might be scanned images. Try a clearer PDF or take a photo of the page."}), 400
-    elif fname.endswith((".jpg", ".jpeg", ".png", ".webp")):
-        mime = "image/png" if fname.endswith(".png") else "image/jpeg"
-        extracted = extract_image_bytes(raw, mime)
-    elif fname.endswith((".txt", ".csv", ".md")):
-        extracted = raw.decode(errors="ignore")[:8000]
-    else:
-        return jsonify({"error": "Use PDF, JPG, PNG, or TXT."}), 400
-    full_q = f"User uploaded file: {filename}\n\nFILE CONTENT:\n{extracted}\n\nUSER QUESTION: {user_prompt}\n\nAnswer based on file content. If homework, explain step by step."
-    papers = search_research(user_prompt)
-    history = get_history(phone, limit=5)
-    # brain.py counts + trial check - do NOT call check_and_use here or it double-counts
-    reply = anorld_think(full_q, papers, "", "", user, history, message_type="upload")
-    save_chat(phone, "user", f"[Uploaded {filename}] {user_prompt}")
-    save_chat(phone, "assistant", reply)
-    return jsonify({"reply": reply, "plan": plan, "left": get_left(phone, plan)})
-
-# ---------- WEB: VOICE ----------
-@app.route("/api/voice", methods=["POST"])
-def api_voice():
-    phone = request.form.get("phone") or "web-guest"
-    user = get_user(phone)
-    if not user:
-        save_user(phone)
-        user = get_user(phone)
-    user["platform"] = "Web"
-    plan = user.get("plan") or "ZERO"
-    audio = request.files.get("audio")
-    transcript = request.form.get("transcript") or ""
-    if audio and not transcript:
-        raw = audio.read()
-        transcript = transcribe_bytes(raw, audio.filename or "voice.ogg")
-    if not transcript or len(transcript.strip()) < 2:
-        return jsonify({"error": "I couldn't hear that clearly - try again, speak closer to mic."}), 400
-    papers = search_research(transcript)
-    reply = anorld_think(transcript, papers, "", "", user, get_history(phone, limit=5), message_type="voice")
-    save_chat(phone, "user", f"[Voice] {transcript}")
-    save_chat(phone, "assistant", reply)
-    return jsonify({"reply": reply, "plan": plan, "left": get_left(phone, plan), "transcript": transcript})
-
-@app.route("/api/usage", methods=["GET"])
-def api_usage():
-    phone = request.args.get("phone") or "web-guest"
-    user = get_user(phone)
-    if not user:
-        save_user(phone)
-        user = get_user(phone)
-    plan = user.get("plan") or "ZERO"
-    return jsonify({"plan": plan, "left": get_left(phone, plan)})
-
-@app.route("/chat", methods=["POST"])
-def web_chat():
-    data = request.json or {}
-    phone = data.get("phone") or "guest"
-    text = data.get("text") or ""
-    user = get_user(phone)
-    if not user:
-        save_user(phone)
-        user = get_user(phone)
-    user["platform"] = "Web"
-    plan = user.get("plan") or "ZERO"
-    history = get_history(phone, limit=5)
-    papers = search_research(text)
-    news = search_sa_news(text)
-    prices = search_sa_prices(text)
-    reply = anorld_think(text, papers, news, prices, user, history, message_type="text")
-    save_chat(phone, "user", text)
-    save_chat(phone, "assistant", reply)
-    left = get_left(phone, plan)
-    return jsonify({"reply": reply, "left": left, "plan": plan})
-
-# ---------- WHATSAPP ----------
-@app.route("/webhook", methods=["POST"])
-def webhook():
-    if not verify_whatsapp_signature():
-        return jsonify({"status": "forbidden"}), 403
-    data = request.json
-    try:
-        entry = data["entry"][0]["changes"][0]["value"]
-        if "messages" not in entry:
-            return jsonify({"status": "ok"})
-        msg = entry["messages"][0]
-        phone = msg["from"]
-        msg_type = msg.get("type", "text")
-
-        if not is_sa_number(phone):
-            print(f"SECURITY: Blocked non-SA number {phone}")
-            return jsonify({"status": "ok"})
-        if is_rate_limited(phone):
-            send_whatsapp(phone, "Eish, slow down bhuti/sisi. You sent 10 messages in 1 minute. Wait 60 seconds, then try again. I need to breathe too.")
-            return jsonify({"status": "ok"})
-
-        user = get_user(phone)
-        if not user:
-            save_user(phone)
-            user = get_user(phone)
-            welcome = (
-                "Sawubona! Dumela! Thobela! Hallo! Avuxeni!\n"
-                "I am Anorld - Knows The World, Lives In South Africa.\n\n"
-                "You're on ANORLD ZERO (Free)\n"
-                "5 TOTAL questions per day - Text + 1 Voice trial + 1 Upload trial\n"
-                "All 11 languages\n"
-                "News + March and March + Current Affairs\n\n"
-                "What is your name and province? (e.g. Thabo, Limpopo)\n"
-                "Type MENU anytime to see PRO plans.\n"
-                "Type Forget me anytime to delete everything.\n"
-                "I store your name, province and last 20 chats to remember you. I never sell your data. - POPIA Compliant"
-            )
-            send_whatsapp(phone, welcome)
-            return jsonify({"status": "ok"})
-
-        user["platform"] = "WhatsApp"
-
-        # ===== VOICE NOTE =====
-        if msg_type == "audio":
-            media_id = msg["audio"]["id"]
-            send_whatsapp(phone, "🎤 Got your voice note... listening now, 10 seconds...")
-            audio_bytes, mime = download_whatsapp_media(media_id)
-            if not audio_bytes:
-                send_whatsapp(phone, "Eish, I couldn't download your voice note. Try sending it again.")
-                return jsonify({"status": "ok"})
-            transcript = transcribe_bytes(audio_bytes, "voice.ogg")
-            if not transcript:
-                send_whatsapp(phone, "I couldn't hear that clearly - speak closer to mic and try again.")
-                return jsonify({"status": "ok"})
-            save_chat(phone, "user", f"[Voice] {transcript}")
-            history = get_history(phone, limit=5)
-            papers = search_research(transcript)
-            reply = anorld_think(transcript, papers, "", "", user, history, message_type="voice")
-            save_chat(phone, "assistant", reply)
-            send_whatsapp(phone, f"🎤 You said: \"{transcript}\"\n\n{reply}")
-            return jsonify({"status": "ok"})
-
-        # ===== IMAGE / DOCUMENT UPLOAD =====
-        if msg_type in ["image", "document"]:
-            media_id = msg[msg_type]["id"]
-            filename = msg[msg_type].get("filename", "upload.jpg") if msg_type == "document" else "photo.jpg"
-            mime_in = msg[msg_type].get("mime_type", "")
-            send_whatsapp(phone, "📎 Got your file... reading it now, 10 seconds...")
-            file_bytes, mime = download_whatsapp_media(media_id)
-            if not file_bytes:
-                send_whatsapp(phone, "Eish, I couldn't download your file. Try sending it again.")
-                return jsonify({"status": "ok"})
-            extracted = ""
-            if "pdf" in mime_in or filename.lower().endswith(".pdf"):
-                extracted = extract_pdf_bytes(file_bytes)
-            elif "image" in mime_in or filename.lower().endswith((".jpg", ".jpeg", ".png", ".webp")):
-                extracted = extract_image_bytes(file_bytes, mime or "image/jpeg")
-            elif "text" in mime_in or filename.lower().endswith((".txt", ".csv")):
-                extracted = file_bytes.decode(errors="ignore")[:8000]
-            else:
-                extracted = extract_image_bytes(file_bytes, mime or "image/jpeg") or extract_pdf_bytes(file_bytes)
-            if not extracted:
-                send_whatsapp(phone, "I couldn't read that file - try a clearer photo or PDF.")
-                return jsonify({"status": "ok"})
-            save_chat(phone, "user", f"[Uploaded {filename}]")
-            history = get_history(phone, limit=5)
-            papers = search_research(f"File {filename}")
-            reply = anorld_think(f"User uploaded file: {filename}\n\nFILE CONTENT:\n{extracted}\n\nUSER QUESTION: Summarize this file, explain in simple SA English, answer any questions in it.", papers, "", "", user, history, message_type="upload")
-            save_chat(phone, "assistant", reply)
-            send_whatsapp(phone, reply)
-            return jsonify({"status": "ok"})
-
-        # ===== TEXT =====
-        if msg_type != "text":
-            return jsonify({"status": "ok"})
-        user_text = msg["text"]["body"]
-        text_lower = user_text.lower().strip()
-
-        if text_lower in ["forget me", "delete me", "forget", "delete my data"]:
-            send_whatsapp(phone, forget_user(phone))
-            return jsonify({"status": "ok"})
-        if "," in user_text and not user["name"]:
-            parts = user_text.split(",")
-            save_user(phone, name=parts[0].strip(), province=parts[1].strip())
-            save_chat(phone, "user", user_text)
-            send_whatsapp(phone, f"Sharp sharp {parts[0].strip()} from {parts[1].strip()}! I remember you now. You're on {user['plan']}. Ask me anything. Type MENU for PRO.")
-            return jsonify({"status": "ok"})
-        if text_lower == "menu":
-            send_whatsapp(phone, MENU_TEXT)
-            return jsonify({"status": "ok"})
-        if text_lower == "usage":
-            from pricing import get_usage_text
-            send_whatsapp(phone, get_usage_text(user))
-            return jsonify({"status": "ok"})
-        if text_lower == "pro":
-            link = get_payfast_link(phone, "PRO")
-            send_whatsapp(phone, f"Sharp! ANORLD PRO - R25/month\n\n50 questions TOTAL per month - Text + Voice + Upload share same 50 + Full code, no 20 line limit + Working research links\n\nPay here:\n{link}\n\nAfter you pay, I will unlock you AUTOMATICALLY in 10 seconds.\nNo code. No waiting for me.\n\nNo sign-in. No password. Your number is your account.")
-            return jsonify({"status": "ok"})
-        if text_lower == "business":
-            link = get_payfast_link(phone, "BUSINESS")
-            send_whatsapp(phone, f"Sharp! ANORLD BUSINESS - R50/month\n\nFor Spaza / Church / School / Clinic\n150 questions TOTAL per month - Text + Voice + Upload share same 150 + Posters + POPIA forms\n\nPay here:\n{link}\n\nAfter you pay, I unlock you AUTOMATICALLY.")
-            return jsonify({"status": "ok"})
-        if text_lower == "zero":
-            send_whatsapp(phone, "You're on ANORLD ZERO - 5 TOTAL per day (Text + 1 Voice trial + 1 Upload trial). Type MENU to upgrade to PRO.")
-            return jsonify({"status": "ok"})
-        if "news march" in text_lower or "march and march" in text_lower or text_lower == "explain march":
-            send_whatsapp(phone, "Searching latest March and March news... I will be back in 10 seconds")
-            news_march = search_sa_news("March and March South Africa")
-            if news_march:
-                send_whatsapp(phone, f"LATEST - MARCH AND MARCH\n\n{news_march}\n\nSource: NewsAPI - Today\n\nWant me to explain what this means in your language?\nType: EXPLAIN MARCH in Sepedi / Zulu / Afrikaans\n\nRemember: Protesting is legal if peaceful + approved route (Constitution Sec 17). If it turns violent, leave.")
-            else:
-                send_whatsapp(phone, "Eish, I could not fetch live news now.\n\nLast I have: Durban High Court 30 Oct 2026 allowed marches 9am-3pm, no weapons, no face coverings.\nSource: IOL.\n\nTry again in 10 mins, or type MENU.")
-            return jsonify({"status": "ok"})
-        can_ask, limit_msg = check_can_ask(user)
-        if not can_ask:
-            send_whatsapp(phone, limit_msg)
-            return jsonify({"status": "ok"})
-        if is_code_question(user_text):
-            can_code, code_msg = check_code_limit(user)
-            if not can_code:
-                send_whatsapp(phone, code_msg)
-                return jsonify({"status": "ok"})
-        lang = detect_language(user_text)
-        if lang != "English":
-            save_user(phone, language=lang)
-        save_chat(phone, "user", user_text)
-        history = get_history(phone, limit=5)
-        if any(w in text_lower for w in ["news", "latest", "today", "price", "how much", "cost", "happened"]):
-            send_whatsapp(phone, "Searching SA live... I will be back in 10 seconds")
-        papers = search_research(user_text)
-        news = search_sa_news(user_text)
-        prices = search_sa_prices(user_text)
-        reply = anorld_think(user_text, papers, news, prices, user, history, message_type="text")
-        increment_questions(phone, is_code=is_code_question(user_text))
-        save_chat(phone, "assistant", reply)
-        send_whatsapp(phone, reply)
-    except Exception as e:
-        print("Error:", e)
-    return jsonify({"status": "ok"})
-
-if __name__ == "__main__":
-    app.run(port=5000)
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Anorld AI - Chat</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#EEF1FF;color:#1e1b4b;display:flex;flex-direction:column;height:100vh}
+header{background:#D6DEFF;padding:12px 14px;display:flex;align-items:center;gap:10px;color:#1e1b4b}
+#login{max-width:400px;margin:auto;background:#fff;padding:20px;border-radius:16px;width:90%;box-shadow:0 4px 20px rgba(0,0,0,0.08)}
+input{width:100%;padding:12px;margin:8px 0;border-radius:10px;border:1px solid #D6DEFF;background:#F8F9FF;font-size:16px;color:#1e1b4b}
+button{width:100%;padding:12px;background:#D6DEFF;border:none;border-radius:12px;font-weight:bold;font-size:16px;cursor:pointer;color:#1e1b4b}
+button:active{background:#B8C6FF}
+#guestBtn{background:#EEF1FF;color:#1e1b4b;margin-top:10px;border:1px solid #D6DEFF}
+#chat{display:none;flex-direction:column;flex:1}
+#messages{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px;background:#EEF1FF}
+.msg{background:#fff;padding:10px 12px;border-radius:14px;max-width:80%;white-space:pre-wrap;color:#1e1b4b;box-shadow:0 1px 4px rgba(0,0,0,0.05)}
+.me{background:#D6DEFF;color:#1e1b4b;align-self:flex-end}
+.feedback{display:flex;gap:8px;margin-top:6px}
+.feedback button{width:auto !important;padding:4px 10px !important;font-size:14px !important;background:#EEF1FF !important;border:1px solid #D6DEFF !important;border-radius:20px !important}
+.feedback button.active{background:#D6DEFF !important}
+#inputRow{display:flex;gap:6px;padding:8px;background:#EEF1FF;align-items:center;position:relative}
+#pill{flex:1;display:flex;align-items:center;gap:8px;background:#fff;border-radius:30px;padding:6px 10px;box-shadow:0 1px 4px rgba(0,0,0,0.06)}
+#msgInput{flex:1;border:none !important;background:transparent !important;margin:0 !important;padding:10px 4px !important;font-size:16px;outline:none}
+.iconBtn{background:transparent !important;border:none !important;font-size:24px !important;cursor:pointer;padding:4px !important;width:auto !important;color:#8696a0}
+#voiceBtn{width:52px !important;height:52px !important;border-radius:50% !important;background:#D6DEFF !important;color:#1e1b4b !important;font-size:24px !important;display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 2px 8px rgba(0,0,0,0.15)}
+#voiceBtn:active{background:#B8C6FF !important}
+#planBar{background:#D6DEFF;padding:8px 12px;font-size:13px;color:#1e1b4b;text-align:center;font-weight:bold}
+small{color:#64748b}
+#copyright{text-align:center;font-size:12px;color:#94a3b8;padding:12px;line-height:1.5}
+#emojiPicker{display:none;position:absolute;bottom:70px;left:10px;background:#fff;border-radius:16px;padding:10px;box-shadow:0 4px 20px rgba(0,0,0,0.2);font-size:26px;line-height:1.6;z-index:999;max-width:90%;text-align:left}
+.em{cursor:pointer}
+</style>
+</head>
+<body>
+<header>
+  <div style="width:44px;height:44px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:22px;color:#1e1b4b;flex-shrink:0">A</div>
+  <div style="flex:1;text-align:left;line-height:1.2">
+    <div style="font-weight:bold;font-size:19px">ANORLD AI - Secure Chat</div>
+    <div style="font-size:12px;color:#475569">Knows The World, Lives In South Africa</div>
+  </div>
+  <div style="font-size:20px">🔒</div>
+</header>
+<div id="login">
+<h3>Login with Phone</h3>
+<p><small>Enter +27 number, we send real SMS code</small></p>
+<input id="phone" placeholder="+27765151465" value="+27">
+<div id="recaptcha-container"></div>
+<button id="sendBtn">Send SMS Code</button>
+<div id="codeBox" style="display:none">
+<input id="code" placeholder="Enter 6-digit SMS code">
+<button id="verifyBtn">Verify & Enter Chat</button>
+</div>
+<p id="loginMsg"><small></small></p>
+<button id="guestBtn">Continue as Guest</button>
+<p><small>Guest = 5 free questions / day. No SMS needed. Type MENU to see PRO.</small></p>
+</div>
+<div id="chat">
+<div id="planBar">You're on ZERO - 5 TOTAL / day (Text + 1 Voice + 1 Upload)</div>
+<div id="messages"></div>
+<div id="inputRow">
+  <div id="pill">
+    <button id="emojiBtn" style="background:none;border:none;font-size:24px;cursor:pointer;padding:0">😊</button>
+    <input id="msgInput" placeholder="Message">
+    <button class="iconBtn" id="uploadBtn" title="Upload PDF / Photo - Pin">📎</button>
+    <input type="file" id="fileInput" accept=".pdf,.jpg,.jpeg,.png,.webp,.txt,.csv,.md" style="display:none">
+    <button class="iconBtn" id="cameraBtn" title="Take Photo">📷</button>
+    <input type="file" id="cameraInput" accept="image/*" capture="environment" style="display:none">
+  </div>
+  <button id="voiceBtn" title="Voice Note">🎤</button>
+  <button id="sendMsgBtn" style="display:none">Send</button>
+  <div id="emojiPicker">
+    <span class="em">😊</span> <span class="em">😂</span> <span class="em">❤️</span> <span class="em">🔥</span> <span class="em">👍</span> <span class="em">🙏</span> <span class="em">😭</span> <span class="em">😍</span> <span class="em">🤔</span> <span class="em">👏</span> <span class="em">🇿🇦</span> <span class="em">💡</span> <span class="em">🎉</span> <span class="em">😅</span> <span class="em">🙌</span> <span class="em">😎</span> <span class="em">🥺</span> <span class="em">💪</span> <span class="em">✨</span> <span class="em">📚</span>
+  </div>
+</div>
+</div>
+<div id="copyright">
+© 2026 Anorld AI. All rights reserved.<br>
+Knows The World, Lives In South Africa.<br>
+POPIA Compliant • Developed in North West, South Africa
+</div>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, RecaptchaVerifier, signInWithPhoneNumber } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics.js";
+const firebaseConfig = { apiKey: "__FIREBASE_API_KEY__", authDomain: "__FIREBASE_AUTH_DOMAIN__", projectId: "__FIREBASE_PROJECT_ID__", storageBucket: "__FIREBASE_STORAGE_BUCKET__", messagingSenderId: "__FIREBASE_MESSAGING_SENDER_ID__", appId: "__FIREBASE_APP_ID__", measurementId: "__FIREBASE_MEASUREMENT_ID__" };
+const app = initializeApp(firebaseConfig);
+const analytics = getAnalytics(app);
+const auth = getAuth(app);
+auth.languageCode = 'en';
+let confirmationResult = null;
+let currentPhone = "web-guest";
+let mediaRecorder = null;
+let audioChunks = [];
+let lastQuestion = "";
+let lastAnswer = "";
+const recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', { size: 'normal' });
+window.addEventListener('load', () => {
+  const saved = localStorage.getItem('anorld_logged_in');
+  const savedPhone = localStorage.getItem('anorld_phone');
+  if(saved === 'yes' && savedPhone){ currentPhone = savedPhone; showChat(); addMsg("Welcome back! You're still logged in as " + savedPhone, false); }
+});
+function showChat(){ document.getElementById('login').style.display='none'; document.getElementById('chat').style.display='flex'; localStorage.setItem('anorld_logged_in', 'yes'); localStorage.setItem('anorld_phone', currentPhone); }
+function addMsg(text, me, showFeedback=false){
+  const d=document.createElement('div'); d.className='msg'+(me?' me':''); d.textContent=text;
+  if(showFeedback){
+    const fb=document.createElement('div'); fb.className='feedback';
+    const up=document.createElement('button'); up.textContent='👍 Helpful';
+    const down=document.createElement('button'); down.textContent='👎 Not helpful';
+    up.onclick=()=>{ sendFeedback('good', up, down); };
+    down.onclick=()=>{ sendFeedback('bad', down, up); };
+    fb.appendChild(up); fb.appendChild(down); d.appendChild(fb);
+  }
+  document.getElementById('messages').appendChild(d);
+  document.getElementById('messages').scrollTop = document.getElementById('messages').scrollHeight;
+}
+async function sendFeedback(type, activeBtn, otherBtn){
+  activeBtn.classList.add('active'); otherBtn.classList.remove('active');
+  activeBtn.textContent = type==='good' ? '👍 Thanks!' : '👎 Noted, will improve';
+  try{ await fetch('/api/feedback', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({phone: currentPhone, question: lastQuestion, answer: lastAnswer, feedback: type})}); }catch(e){}
+}
+function updatePlanBar(data){ if(data && data.plan){ document.getElementById('planBar').innerText = `You're on ${data.plan} - ${data.left ?? ''} left`; } }
+async function sendToAnorld(text){
+  lastQuestion = text;
+  addMsg(text, true);
+  try{
+    const res = await fetch('/api/chat', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({message:text, phone: currentPhone})});
+    const data = await res.json();
+    lastAnswer = data.reply || 'No reply';
+    addMsg(lastAnswer, false, true);
+    updatePlanBar(data);
+  }catch(e){ addMsg('Eish, connection error. Try again.', false); }
+}
+document.getElementById('guestBtn').onclick = () => { let gid = localStorage.getItem('anorld_guest_id'); if(!gid){ gid = "web-guest-" + Math.random().toString(36).slice(2,8); localStorage.setItem('anorld_guest_id', gid); } currentPhone = gid; showChat(); addMsg("Sawubona! You're on ZERO as Guest - 5 TOTAL questions / day (Text + 1 Voice trial + 1 Upload trial). Type MENU for PRO plans.", false); };
+document.getElementById('sendBtn').onclick = async () => { const phone = document.getElementById('phone').value.trim(); if(!phone.startsWith('+')){ alert('Start with +27 e.g +27765151465'); return; } document.getElementById('loginMsg').innerText = 'Sending SMS... please wait'; try{ confirmationResult = await signInWithPhoneNumber(auth, phone, recaptchaVerifier); document.getElementById('codeBox').style.display='block'; document.getElementById('loginMsg').innerText='SMS sent! Check your phone.'; }catch(e){ document.getElementById('loginMsg').innerText = e.message; } };
+document.getElementById('verifyBtn').onclick = async () => { const code = document.getElementById('code').value.trim(); try{ const user = await confirmationResult.confirm(code); currentPhone = user.user.phoneNumber; showChat(); addMsg("Welcome! You're verified: " + currentPhone, false); }catch(e){ alert('Wrong code: '+e.message); } };
+document.getElementById('msgInput').addEventListener('keydown', (e)=>{ if(e.key==='Enter'){ const txt=e.target.value.trim(); if(!txt) return; e.target.value=''; sendToAnorld(txt); } });
+document.getElementById('uploadBtn').onclick = () => { document.getElementById('fileInput').click(); };
+async function handleFile(file){ if(!file) return; const prompt = prompt("What do you want me to do with this file?", "Summarize this file for me, explain in simple SA English") || "Summarize this file for me"; lastQuestion = `File: ${file.name} - ${prompt}`; addMsg(`📎 Uploaded: ${file.name} - ${prompt}`, true); addMsg("📎 Reading your file... 10 seconds...", false); const fd = new FormData(); fd.append("file", file); fd.append("phone", currentPhone); fd.append("prompt", prompt); try{ const res = await fetch('/api/upload', {method:'POST', body: fd}); const data = await res.json(); if(data.reply){ lastAnswer = data.reply; addMsg(data.reply, false, true); updatePlanBar(data); } else { addMsg(data.error || "Eish, I couldn't read that file.", false); } }catch(err){ addMsg("Eish, upload failed. Try again.", false); } }
+document.getElementById('fileInput').onchange = (e) => { handleFile(e.target.files[0]); e.target.value=""; };
+document.getElementById('cameraBtn').onclick = () => { document.getElementById('cameraInput').click(); };
+document.getElementById('cameraInput').onchange = (e) => { handleFile(e.target.files[0]); e.target.value=""; };
+document.getElementById('emojiBtn').onclick = (e) => { e.stopPropagation(); const p = document.getElementById('emojiPicker'); p.style.display = p.style.display === 'none' || p.style.display === '' ? 'block' : 'none'; };
+document.querySelectorAll('.em').forEach(el => { el.onclick = () => { const inp = document.getElementById('msgInput'); inp.value += el.textContent; inp.focus(); document.getElementById('emojiPicker').style.display = 'none'; }; });
+document.addEventListener('click', (e) => { if(!e.target.closest('#emojiPicker') && e.target.id !== 'emojiBtn'){ document.getElementById('emojiPicker').style.display = 'none'; } });
+document.getElementById('voiceBtn').onclick = async () => { if(mediaRecorder && mediaRecorder.state === "recording"){ mediaRecorder.stop(); document.getElementById('voiceBtn').innerText = "🎤"; return; } try{ const stream = await navigator.mediaDevices.getUserMedia({audio:true}); mediaRecorder = new MediaRecorder(stream); audioChunks = []; mediaRecorder.ondataavailable = (ev) => audioChunks.push(ev.data); mediaRecorder.onstop = async () => { const blob = new Blob(audioChunks, {type: "audio/webm"}); addMsg("🎤 Voice note sent... listening...", true); const fd = new FormData(); fd.append("audio", blob, "voice.webm"); fd.append("phone", currentPhone); try{ const res = await fetch('/api/voice', {method:'POST', body: fd}); const data = await res.json(); if(data.reply){ lastQuestion = data.transcript || "Voice note"; lastAnswer = data.reply; addMsg(`🎤 You said: "${data.transcript || ""}"\n\n${data.reply}`, false, true); updatePlanBar(data); } else { addMsg(data.error || "I couldn't hear that clearly.", false); } }catch(err){ addMsg("Eish, voice failed. Try again.", false); } }; mediaRecorder.start(); document.getElementById('voiceBtn').innerText = "⏹️"; addMsg("🎤 Recording... Tap ⏹️ to stop.", false); }catch(err){ addMsg("Eish, mic blocked. Allow mic in browser settings.", false); } };
+</script>
+</body>
+</html>
