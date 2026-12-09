@@ -1,4 +1,4 @@
-# pricing.py - Anorld Pricing v2.3
+# pricing.py - Anorld Pricing v2.4 - ZERO now 10/day for testing
 import datetime
 import os
 import json
@@ -6,7 +6,7 @@ import hashlib
 from brain import get_left, make_hash, load_usage
 
 PLANS = {
-    "ZERO": {"price": 0, "daily_limit": 5, "monthly_limit": 0, "code_limit": 2, "label": "ANORLD ZERO (Free)"},
+    "ZERO": {"price": 0, "daily_limit": 10, "monthly_limit": 0, "code_limit": 2, "label": "ANORLD ZERO (Free)"},
     "PRO": {"price": 25, "daily_limit": 0, "monthly_limit": 50, "code_limit": 9999, "label": "ANORLD PRO (R25/month)"},
     "BUSINESS": {"price": 50, "daily_limit": 0, "monthly_limit": 150, "code_limit": 9999, "label": "ANORLD BUSINESS (R50/month)"},
 }
@@ -16,7 +16,7 @@ MENU_TEXT = """ANORLD - Knows The World, Lives In South Africa.
 CHOOSE YOUR ANORLD:
 
 1. ANORLD ZERO - R0
-5 TOTAL questions per day - Text + Voice + Upload share same 5
+10 TOTAL questions per day - Text + Voice + Upload share same 10
 1 Voice Note trial per day 🎤
 1 Upload trial per day 📎 - PDF / Photo
 2 code questions per day
@@ -106,7 +106,7 @@ def get_usage_text(user):
     if plan == "ZERO":
         code_left = 2 - (user.get("code_today") or 0)
         return (
-            f"You're on ZERO | Questions left today: {max(0, left)}/5 TOTAL (Text + Voice + Upload)\n"
+            f"You're on ZERO | Questions left today: {max(0, left)}/10 TOTAL (Text + Voice + Upload)\n"
             f"Voice trial left today: {trial.get('voice', 0)}/1 🎤 | Upload trial left today: {trial.get('upload', 0)}/1 📎\n"
             f"Free code left: {max(0, code_left)}/2\n"
             f"Type MENU to upgrade to PRO R25 for 50 TOTAL per month."
@@ -126,7 +126,7 @@ def check_can_ask(user):
         try:
             exp = datetime.datetime.fromisoformat(expires)
             if datetime.datetime.now() > exp:
-                return False, f"Your {plan} expired on {exp.strftime('%d %b %Y')}.\n\nBack to ANORLD ZERO - 5 TOTAL free questions per day (Text + 1 Voice trial + 1 Upload trial).\nType MENU to renew."
+                return False, f"Your {plan} expired on {exp.strftime('%d %b %Y')}.\n\nBack to ANORLD ZERO - 10 TOTAL free questions per day (Text + 1 Voice trial + 1 Upload trial).\nType MENU to renew."
         except:
             pass
     return True, ""
