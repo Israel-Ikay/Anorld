@@ -181,4 +181,4 @@ At the very end, on a new line, write: Questions left: {left} / {limit}
         return _ask_openai(prompt)
     except Exception as e:
         print(f"OpenAI also failed: {e}")
-        return "Eish, my brain is resting for 1 minute - Gemini and OpenAI both busy. Try again in 1 minute. Type MENU if you need PRO plans."
+        return "Eish, my brain is resting!Try again in 1 minute. Type MENU if you need PRO plans."
