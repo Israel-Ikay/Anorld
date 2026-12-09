@@ -1,3 +1,4 @@
+# auto_pay.py - Anorld PayFast v2.3
 import os, hashlib, urllib.parse, calendar, datetime
 from memory import create_code, upgrade_user, save_user, get_user
 
@@ -37,7 +38,7 @@ def verify_payfast(data):
 def get_payfast_link(phone, plan):
     if not PAYFAST_MERCHANT_ID or not PAYFAST_MERCHANT_KEY:
         print("PayFast ERROR: Merchant ID/Key not set in Render Env Vars!")
-        return "https://payfast.co.za - Error: PayFast not configured yet. Contact Anorld owner."
+        return "https://payfast.co.za - Eish, payments are resting for a bit. Type MENU and try again in 5 mins."
     amount = "25" if plan == "PRO" else "50"
     item_name = f"Anorld {plan}"
     base = "https://payfast.co.za/eng/process/"
