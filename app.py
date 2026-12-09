@@ -15,7 +15,6 @@ def home():
 def chat_page():
     return send_from_directory('.', 'chat.html')
 
-# ---------- FIXED IMPORTS - Match YOUR v2.3 files ----------
 try:
     from brain import get_reply, get_left
     from pricing import MENU_TEXT, get_usage_text, check_can_ask
@@ -29,13 +28,16 @@ except Exception as e:
     def get_reply(message, phone):
         return f"Sawubona! Brain not loaded: {e}. Check brain.py + pricing.py"
 
+# FIXED Dec 2026: Use gemini-3.8-flash for voice - 2.0 is dead
+GEMINI_MODEL = "gemini-3.8-flash"
+
 def transcribe_with_gemini(audio_bytes, mime="audio/webm"):
     api_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
     if not api_key:
         return None, "NO_GEMINI_KEY"
     try:
         b64 = base64.b64encode(audio_bytes).decode('utf-8')
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={api_key}"
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent?key={api_key}"
         payload = {"contents": [{"parts": [{"text": "Transcribe this voice note exactly, word for word. The person may speak English, Zulu, Sotho, Tswana, Afrikaans, or mix them. Write what they said, keep their language. Only output the transcription."}, {"inline_data": {"mime_type": mime, "data": b64}}]}]}
         r = requests.post(url, json=payload, timeout=30)
         data = r.json()
@@ -58,7 +60,6 @@ def transcribe_with_openai(audio_path):
     except Exception as e:
         return None, str(e)
 
-# ---------- CHAT - FIXED: Uses MENU_TEXT + USAGE from pricing.py v2.3, counting in brain.py ----------
 @app.route('/api/chat', methods=['POST'])
 def api_chat():
     try:
@@ -69,20 +70,13 @@ def api_chat():
             return jsonify({"reply": "Type something first 🙂", "plan": "ZERO"}), 400
         low = message.lower().strip()
         user = {"phone": phone, "plan": "ZERO", "platform": "Web", "language": "English"}
-
-        # MENU - from pricing.py v2.3 MENU_TEXT - this is how plans are shown
         if low in ["menu", "plans", "pricing", "price"]:
             return jsonify({"reply": MENU_TEXT, "plan": "ZERO", "left": get_left(phone, "ZERO")})
-        # USAGE - from pricing.py v2.3 get_usage_text
         if low in ["usage", "usages", "how many left", "left", "how many do i have left"]:
             return jsonify({"reply": get_usage_text(user), "plan": "ZERO", "left": get_left(phone, "ZERO")})
-
-        # Expiry only - counting is in brain.py check_and_use(), NO double-count
         can, msg = check_can_ask(user)
         if not can:
             return jsonify({"reply": msg, "plan": "ZERO", "left": 0})
-
-        # Real brain - brain.py does counting
         reply = get_reply(message, phone)
         left = get_left(phone, "ZERO")
         return jsonify({"reply": reply, "plan": "ZERO", "left": left})
@@ -98,12 +92,10 @@ def api_upload():
         file = request.files.get('file')
         if not file:
             return jsonify({"error": "No file uploaded"}), 400
-        # Expiry check only - counting in brain.py via get_reply_upload
         user = {"phone": phone, "plan": "ZERO", "platform": "Web"}
         can, msg = check_can_ask(user)
         if not can:
             return jsonify({"error": msg}), 403
-        # Trial check is in brain.py anorld_think for ZERO upload
         filename = file.filename or "upload"
         content = ""
         low = filename.lower()
@@ -138,13 +130,12 @@ def api_upload():
             except Exception as e:
                 content = f"[PPTX {filename} - could not read fully: {e}. Please send as PDF for best result.]"
         elif low.endswith(('.jpg', '.jpeg', '.png', '.webp')):
-            content = f"[User uploaded a photo named {filename}. Describe what you see in the photo and answer: {prompt}]"
             gem_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
             if gem_key:
                 try:
                     b64 = base64.b64encode(file.read()).decode('utf-8')
                     mime = "image/jpeg" if low.endswith(('.jpg','.jpeg')) else "image/png"
-                    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={gem_key}"
+                    url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent?key={gem_key}"
                     payload = {"contents": [{"parts": [{"text": f"Describe this photo in detail and answer: {prompt}. Explain in simple SA English."}, {"inline_data": {"mime_type": mime, "data": b64}}]}]}
                     r = requests.post(url, json=payload, timeout=30)
                     desc = r.json()["candidates"][0]["content"]["parts"][0]["text"]
@@ -152,6 +143,7 @@ def api_upload():
                 except Exception as e:
                     print("Gemini vision error:", e)
                     pass
+            content = f"[User uploaded a photo named {filename}. Describe what you see and answer: {prompt}]"
         elif low.endswith(('.txt', '.csv', '.md')):
             try:
                 content = file.read().decode('utf-8', errors='ignore')[:12000]
@@ -165,7 +157,6 @@ def api_upload():
             except:
                 content = f"[File: {filename}]"
         full_prompt = f"{prompt}\n\nFILE CONTENT:\n{content[:10000]}"
-        # Use get_reply_upload if exists, else get_reply - both call anorld_think with upload trial check
         try:
             from brain import get_reply_upload
             reply = get_reply_upload(full_prompt, phone)
@@ -205,7 +196,6 @@ def api_voice():
             if not gem_key and not os.environ.get("OPENAI_API_KEY"):
                 return jsonify({"error": "Voice not set up yet - owner must add GEMINI_API_KEY in Render > Environment. For now please TYPE your question."}), 500
             return jsonify({"error": "I couldn't hear that clearly. Speak louder, closer to phone, no background noise, try again."}), 400
-        # Voice reply - brain.py will do trial + counting for voice
         try:
             from brain import get_reply_voice
             reply = get_reply_voice(transcript, phone)
