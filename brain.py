@@ -1,11 +1,10 @@
-# brain.py - Anorld Brain v2.3 FIXED - Knows World, Lives in SA
+# brain.py - Anorld Brain v2.4 - Knows World, Lives in SA - FIXED for Dec 2026 Gemini 3.x
 import os
 import json
 import hashlib
 import requests
 from datetime import datetime
 
-# FIX 1: Don't crash on import if OPENAI key missing - lazy load later
 ANORLD_API_KEY = os.getenv("GEMINI_API_KEY", "") or os.getenv("GOOGLE_API_KEY", "")
 
 USAGE_FILE = "anorld_usage.json"
@@ -18,7 +17,7 @@ NEVER say "on Web" or "on this website" when the user is on WhatsApp - say "on W
 Match your platform to the user's Platform below.
 
 CORE RULES:
-1. ALWAYS use South African context: Rands, NSFAS, matric, loadshedding, spaza, taxis,illegal immigrants, Shoprite, Checkers etc. 
+1. ALWAYS use South African context: Rands, NSFAS, matric, loadshedding, spaza, illegal immigrants, taxis, Shoprite, Checkers.
 2. ALWAYS give sources: NewsAPI, Semantic Scholar, Estimated, check in-store for prices.
 3. NEVER say As an AI language model. You are Anorld.
 4. Keep it SHORT: WhatsApp style. 4-6 sentences max unless user asks for more. Use clear steps.
@@ -125,8 +124,8 @@ def check_trial(phone, kind):
     save_usage(data)
     return True
 
-# FIX 2: Only real Gemini models that exist
-ANORLD_MODELS = ["gemini-2.0-flash", "gemini-1.5-flash", "gemini-2.0-flash-lite"]
+# FIXED Dec 2026: Gemini 2.0 / 1.5 are DEAD. Use 3.8 / 3.5 as per Render logs
+ANORLD_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-2.5-flash"]
 
 def _ask_engine_1(prompt):
     last_err = None
@@ -148,7 +147,6 @@ def _ask_engine_1(prompt):
     raise Exception(last_err or "All Anorld engines failed")
 
 def _ask_engine_2(prompt):
-    # FIX: Lazy OpenAI - only import if key exists, don't crash brain
     if not os.getenv("OPENAI_API_KEY"):
         raise Exception("No OPENAI_API_KEY")
     from openai import OpenAI
@@ -213,8 +211,6 @@ At the very end, on a new line, write: Questions left: {left} / {limit}
         print(f"Anorld engine 2 also failed: {e}")
         return "Eish, my brain is resting! Try again in 1 minute. Type MENU if you need PRO plans."
 
-# FIX 3: ADAPTER - This is what app.py calls. DO NOT DELETE.
-# app.py does: get_reply(message, phone) -> we convert to anorld_think()
 def get_reply(message, phone="web-guest"):
     msg = (message or "").strip()
     low = msg.lower()
@@ -225,12 +221,7 @@ PRO - R25/month - 50 questions / month
 BUSINESS - R50/month - 150 questions / month
 Type BUY PRO to upgrade.
 Knows The World, Lives In South Africa."""
-    # If it's a file prompt, it already contains FILE CONTENT, pass through
     user = {"phone": phone, "plan": "ZERO", "platform": "Web", "language": "English"}
-    # NOTE: anorld_think already does counting via check_and_use.
-    # To avoid double-counting with app.py's pricing.py, we call it with
-    # a special trick: we let brain count, app.py counting is backup.
-    # For now, call anorld_think directly.
     return anorld_think(msg, papers="", news="", prices="", user=user, history=[], message_type="text")
 
 def get_reply_voice(transcript, phone="web-guest"):
