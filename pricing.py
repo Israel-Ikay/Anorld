@@ -1,4 +1,5 @@
 import datetime
+from brain import get_left, get_trial_left
 
 PLANS = {
     "ZERO": {"price": 0, "daily_limit": 5, "monthly_limit": 0, "code_limit": 2, "label": "ANORLD ZERO (Free)"},
@@ -11,15 +12,21 @@ MENU_TEXT = """ANORLD - Knows The World, Lives In South Africa.
 CHOOSE YOUR ANORLD:
 
 1. ANORLD ZERO - R0
-5 questions per day
+5 TOTAL questions per day - Text + Voice + Upload share same 5
+1 Voice Note trial per day 🎤
+1 Upload trial per day 📎 - PDF / Photo
 2 code questions per day
 All 11 languages
 News + March and March + Current Affairs
 Real sources, Rands
+No research links
 Reply ZERO to stay free
 
-2. ANORLD PRO - R25/month - Most Popular
-50 questions per month
+2. ANORLD PRO - R25/month - Most Popular ⭐
+50 TOTAL questions per month - Text + Voice + Upload share same 50
+Voice Notes included 🎤 - no trial limit
+Uploads included 📎 - PDF / Photo, no trial limit
+Working research links - Semantic Scholar + OpenAlex + Crossref + PubMed
 Full code, no 20 line limit
 I remember everything
 Priority - No waiting
@@ -28,7 +35,9 @@ Reply PRO to upgrade
 
 3. ANORLD BUSINESS - R50/month
 For Spaza / Church / School
-150 questions per month
+150 TOTAL questions per month - Text + Voice + Upload share same 150
+Voice + Upload included, no trial limit
+Working research links
 Posters + POPIA forms + Price checks
 Reply BUSINESS to upgrade
 
@@ -36,6 +45,7 @@ TRY NOW:
 Type NEWS MARCH AND MARCH for latest March news
 Type NEWS for SA news today
 Type USAGE to see how many you have left
+Send a Voice Note or Upload a PDF / Photo - FREE users get 1 trial each per day
 
 Which one do you want?"""
 
@@ -64,47 +74,41 @@ def check_code_limit(user):
             "Eish, you have used your 2 free code help for today.\n\n"
             "Code / Vibe Coding uses a LOT of my OpenAI credit, so I have to protect it.\n\n"
             "Code is a PRO feature.\n"
-            "Upgrade to PRO R25/month for 50 questions per month + full code.\n\n"
+            "Upgrade to PRO R25/month for 50 questions TOTAL per month - Text + Voice + Upload.\n\n"
             "Type PRO to upgrade, or ask me a non-code question (NSFAS, homework, prices, news, March and March)."
         )
     return True, ""
 
 def get_usage_text(user):
     plan = user.get("plan", "ZERO")
+    phone = user.get("phone") or user.get("phone_hashed") or "guest"
+    # Use brain.py as single source of truth - so Web + WhatsApp + Voice + Upload all count together
+    left = get_left(phone, plan)
+    trial = get_trial_left(phone)
     if plan == "ZERO":
-        left = 5 - (user.get("questions_today") or 0)
         code_left = 2 - (user.get("code_today") or 0)
-        return f"Plan: ZERO | Questions left today: {max(0,left)}/5 | Free code left: {max(0,code_left)}/2\nType MENU to upgrade to PRO R25 for 50 questions per month."
+        return (
+            f"Plan: ZERO | Questions left today: {max(0, left)}/5 TOTAL (Text + Voice + Upload)\n"
+            f"Voice trial left today: {trial.get('voice', 0)}/1 🎤 | Upload trial left today: {trial.get('upload', 0)}/1 📎\n"
+            f"Free code left: {max(0, code_left)}/2\n"
+            f"Type MENU to upgrade to PRO R25 for 50 TOTAL per month."
+        )
     if plan == "PRO":
-        left = 50 - (user.get("questions_this_month") or 0)
-        return f"Plan: PRO | Questions left this month: {max(0,left)}/50 | Code: Full code, no limit\nType MENU to upgrade to BUSINESS R50 for 150 questions."
+        return f"Plan: PRO | Questions left this month: {max(0, left)}/50 TOTAL (Text + Voice + Upload) | Voice + Upload included, no trial limit | Code: Full code, no limit\nType MENU to upgrade to BUSINESS R50 for 150 TOTAL."
     if plan == "BUSINESS":
-        left = 150 - (user.get("questions_this_month") or 0)
-        return f"Plan: BUSINESS | Questions left this month: {max(0,left)}/150 | Code: Full code, no limit\nThank you for using Anorld Business."
+        return f"Plan: BUSINESS | Questions left this month: {max(0, left)}/150 TOTAL (Text + Voice + Upload) | Voice + Upload included, no trial limit | Code: Full code, no limit\nThank you for using Anorld Business."
     return f"Plan: {plan}"
 
 def check_can_ask(user):
+    # Expiry check only - counting is done in brain.py check_and_use()
+    # This stops double-counting (old bug: pricing + brain both counted = 1 question used 2)
     plan = user.get("plan", "ZERO")
     expires = user.get("plan_expires")
     if plan in ["PRO", "BUSINESS"] and expires:
         try:
             exp = datetime.datetime.fromisoformat(expires)
             if datetime.datetime.now() > exp:
-                return False, f"Your {plan} expired on {exp.strftime('%d %b %Y')}.\n\nBack to ANORLD ZERO - 5 free questions per day, 2 code per day.\nType MENU to renew."
+                return False, f"Your {plan} expired on {exp.strftime('%d %b %Y')}.\n\nBack to ANORLD ZERO - 5 TOTAL free questions per day (Text + 1 Voice trial + 1 Upload trial).\nType MENU to renew."
         except:
             pass
-    if plan == "PRO":
-        if (user.get("questions_this_month") or 0) >= 50:
-            return False, "You used all 50 PRO questions this month.\n\nUpgrade to BUSINESS R50/month for 150 questions.\nType MENU to upgrade.\nYour PRO limit resets on the 1st of next month."
-        return True, ""
-    if plan == "BUSINESS":
-        if (user.get("questions_this_month") or 0) >= 150:
-            return False, "You used all 150 BUSINESS questions this month.\n\nThank you for using Anorld Business.\nYour limit resets on the 1st of next month."
-        return True, ""
-    if plan == "ZERO":
-        today = datetime.datetime.now().strftime("%Y-%m-%d")
-        if user.get("last_reset") != today:
-            return True, ""
-        if user.get("questions_today", 0) >= 5:
-            return False, "You used your 5 free questions today.\n\nYou are on ANORLD ZERO.\nUpgrade to PRO R25/month for 50 questions per month.\nType MENU to upgrade.\nYour 5 free return tomorrow at 00:00."
     return True, ""
