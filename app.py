@@ -170,7 +170,7 @@ def api_chat():
 
 Eish, thanks for wanting to upgrade! 🙏
 
-PRO R25 and BUSINESS R50 payments are currently under maintenance while we connect our new secure payment system. 
+PRO R25 and BUSINESS R50 payments are currently under maintenance while we connect our new secure payment system (iKhokha).
 
 You are still on ZERO - FREE for now:
 ✅ 10 free questions per day
