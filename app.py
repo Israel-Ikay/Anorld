@@ -15,18 +15,19 @@ def home():
 def chat_page():
     return send_from_directory('.', 'chat.html')
 
+# ---------- FIXED IMPORTS - Match YOUR v2.3 files ----------
 try:
-    from brain import get_reply
-except:
+    from brain import get_reply, get_left
+    from pricing import MENU_TEXT, get_usage_text, check_can_ask
+    print("✅ brain + pricing v2.3 loaded")
+except Exception as e:
+    print(f"❌ Import error: {e}")
+    MENU_TEXT = "MENU - ZERO Free, PRO R25, BUSINESS R50"
+    def get_left(phone, plan): return 5
+    def get_usage_text(user): return "You're on ZERO"
+    def check_can_ask(user): return True, ""
     def get_reply(message, phone):
-        return f"Sawubona! You said: {message}. Anorld is thinking... Type MENU for plans."
-try:
-    from pricing import check_limit, use_credit
-except:
-    def check_limit(phone):
-        return {"plan": "ZERO", "left": 5, "allowed": True}
-    def use_credit(phone, kind="text"):
-        return True
+        return f"Sawubona! Brain not loaded: {e}. Check brain.py + pricing.py"
 
 def transcribe_with_gemini(audio_bytes, mime="audio/webm"):
     api_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
@@ -57,22 +58,36 @@ def transcribe_with_openai(audio_path):
     except Exception as e:
         return None, str(e)
 
+# ---------- CHAT - FIXED: Uses MENU_TEXT + USAGE from pricing.py v2.3, counting in brain.py ----------
 @app.route('/api/chat', methods=['POST'])
 def api_chat():
     try:
         data = request.get_json() or {}
-        message = data.get('message', '').strip()
+        message = (data.get('message') or '').strip()
         phone = data.get('phone', 'web-guest')
         if not message:
             return jsonify({"reply": "Type something first 🙂", "plan": "ZERO"}), 400
-        limit = check_limit(phone)
-        if not limit.get('allowed', True):
-            return jsonify({"reply": "Eish, you've used your 5 free questions for today. Type MENU to see PRO plans - from R49.", "plan": limit.get('plan', 'ZERO'), "left": 0})
+        low = message.lower().strip()
+        user = {"phone": phone, "plan": "ZERO", "platform": "Web", "language": "English"}
+
+        # MENU - from pricing.py v2.3 MENU_TEXT - this is how plans are shown
+        if low in ["menu", "plans", "pricing", "price"]:
+            return jsonify({"reply": MENU_TEXT, "plan": "ZERO", "left": get_left(phone, "ZERO")})
+        # USAGE - from pricing.py v2.3 get_usage_text
+        if low in ["usage", "usages", "how many left", "left", "how many do i have left"]:
+            return jsonify({"reply": get_usage_text(user), "plan": "ZERO", "left": get_left(phone, "ZERO")})
+
+        # Expiry only - counting is in brain.py check_and_use(), NO double-count
+        can, msg = check_can_ask(user)
+        if not can:
+            return jsonify({"reply": msg, "plan": "ZERO", "left": 0})
+
+        # Real brain - brain.py does counting
         reply = get_reply(message, phone)
-        use_credit(phone, "text")
-        limit2 = check_limit(phone)
-        return jsonify({"reply": reply, "plan": limit2.get('plan', 'ZERO'), "left": limit2.get('left', '')})
+        left = get_left(phone, "ZERO")
+        return jsonify({"reply": reply, "plan": "ZERO", "left": left})
     except Exception as e:
+        print("Chat error:", e)
         return jsonify({"reply": "Eish, connection error. Try again.", "error": str(e)}), 500
 
 @app.route('/api/upload', methods=['POST'])
@@ -83,9 +98,12 @@ def api_upload():
         file = request.files.get('file')
         if not file:
             return jsonify({"error": "No file uploaded"}), 400
-        limit = check_limit(phone)
-        if not limit.get('allowed', True):
-            return jsonify({"error": "You've used your free upload for today. Type MENU for PRO."}), 403
+        # Expiry check only - counting in brain.py via get_reply_upload
+        user = {"phone": phone, "plan": "ZERO", "platform": "Web"}
+        can, msg = check_can_ask(user)
+        if not can:
+            return jsonify({"error": msg}), 403
+        # Trial check is in brain.py anorld_think for ZERO upload
         filename = file.filename or "upload"
         content = ""
         low = filename.lower()
@@ -130,7 +148,7 @@ def api_upload():
                     payload = {"contents": [{"parts": [{"text": f"Describe this photo in detail and answer: {prompt}. Explain in simple SA English."}, {"inline_data": {"mime_type": mime, "data": b64}}]}]}
                     r = requests.post(url, json=payload, timeout=30)
                     desc = r.json()["candidates"][0]["content"]["parts"][0]["text"]
-                    return jsonify({"reply": desc, "plan": check_limit(phone).get('plan','ZERO'), "left": check_limit(phone).get('left','')})
+                    return jsonify({"reply": desc, "plan": "ZERO", "left": get_left(phone, "ZERO")})
                 except Exception as e:
                     print("Gemini vision error:", e)
                     pass
@@ -147,11 +165,15 @@ def api_upload():
             except:
                 content = f"[File: {filename}]"
         full_prompt = f"{prompt}\n\nFILE CONTENT:\n{content[:10000]}"
-        reply = get_reply(full_prompt, phone)
-        use_credit(phone, "upload")
-        limit2 = check_limit(phone)
-        return jsonify({"reply": reply, "plan": limit2.get('plan', 'ZERO'), "left": limit2.get('left', '')})
+        # Use get_reply_upload if exists, else get_reply - both call anorld_think with upload trial check
+        try:
+            from brain import get_reply_upload
+            reply = get_reply_upload(full_prompt, phone)
+        except:
+            reply = get_reply(full_prompt, phone)
+        return jsonify({"reply": reply, "plan": "ZERO", "left": get_left(phone, "ZERO")})
     except Exception as e:
+        print("Upload error:", e)
         return jsonify({"error": str(e)}), 500
 
 @app.route('/api/voice', methods=['POST'])
@@ -161,9 +183,10 @@ def api_voice():
         audio = request.files.get('audio')
         if not audio:
             return jsonify({"error": "No audio"}), 400
-        limit = check_limit(phone)
-        if not limit.get('allowed', True):
-            return jsonify({"error": "You've used your free voice for today. Type MENU for PRO."}), 403
+        user = {"phone": phone, "plan": "ZERO", "platform": "Web"}
+        can, msg = check_can_ask(user)
+        if not can:
+            return jsonify({"error": msg}), 403
         audio_bytes = audio.read()
         if len(audio_bytes) < 1000:
             return jsonify({"error": "Voice too short. Hold 🎤, speak 3+ seconds loud, then tap ⏹️."}), 400
@@ -182,10 +205,13 @@ def api_voice():
             if not gem_key and not os.environ.get("OPENAI_API_KEY"):
                 return jsonify({"error": "Voice not set up yet - owner must add GEMINI_API_KEY in Render > Environment. For now please TYPE your question."}), 500
             return jsonify({"error": "I couldn't hear that clearly. Speak louder, closer to phone, no background noise, try again."}), 400
-        reply = get_reply(transcript, phone)
-        use_credit(phone, "voice")
-        limit2 = check_limit(phone)
-        return jsonify({"reply": reply, "transcript": transcript, "plan": limit2.get('plan', 'ZERO'), "left": limit2.get('left', '')})
+        # Voice reply - brain.py will do trial + counting for voice
+        try:
+            from brain import get_reply_voice
+            reply = get_reply_voice(transcript, phone)
+        except:
+            reply = get_reply(transcript, phone)
+        return jsonify({"reply": reply, "transcript": transcript, "plan": "ZERO", "left": get_left(phone, "ZERO")})
     except Exception as e:
         print("Voice error:", e)
         return jsonify({"error": str(e)}), 500
