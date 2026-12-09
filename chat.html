@@ -145,12 +145,24 @@ document.getElementById('sendBtn').onclick = async () => { const phone = documen
 document.getElementById('verifyBtn').onclick = async () => { const code = document.getElementById('code').value.trim(); try{ const user = await confirmationResult.confirm(code); currentPhone = user.user.phoneNumber; showChat(); addMsg("Welcome! You're verified: " + currentPhone, false); }catch(e){ alert('Wrong code: '+e.message); } };
 document.getElementById('msgInput').addEventListener('keydown', (e)=>{ if(e.key==='Enter'){ const txt=e.target.value.trim(); if(!txt) return; e.target.value=''; sendToAnorld(txt); } });
 document.getElementById('uploadBtn').onclick = () => { document.getElementById('fileInput').click(); };
+// ---------- UPLOAD / CAMERA - ASKS WHAT TO DO ----------
 async function handleFile(file){
   if(!file) return;
   if(file.type.startsWith('image/')){ addImageMsg(file); }
   else { addMsg(`📎 ${file.name} (${(file.size/1024).toFixed(0)} KB)`, true); }
+  let prompt = prompt(
+    `What do you want me to do with ${file.name}?\n\nType one:\n1 = Summarize\n2 = Explain like I'm 5\n3 = Translate to Zulu / Sotho\n4 = Check grammar / Fix CV\n5 = Answer questions about it\n\nOr type your own instruction:`,
+    "Summarize this file for me, explain in simple SA English"
+  );
+  if(prompt === null){ addMsg("Okay, cancelled. Upload again when you're ready.", false); return; }
+  if(prompt.trim() === "1") prompt = "Summarize this file for me, explain in simple SA English";
+  if(prompt.trim() === "2") prompt = "Explain this file like I'm 5 years old, simple SA English, with examples";
+  if(prompt.trim() === "3") prompt = "Translate this file to Zulu / Sotho / simple SA English, keep meaning";
+  if(prompt.trim() === "4") prompt = "Check this file for grammar, spelling, and improve it for a job / school - show me the fixed version";
+  if(prompt.trim() === "5") prompt = "I will ask questions about this file. First give me a short summary, then wait for my questions";
+  if(!prompt.trim()) prompt = "Summarize this file for me, explain in simple SA English";
+  addMsg(`📎 ${prompt}`, true);
   addMsg("📎 Reading your file... 10 seconds...", false);
-  const prompt = "Summarize this file for me, explain in simple SA English";
   lastQuestion = `File: ${file.name} - ${prompt}`;
   const fd = new FormData(); fd.append("file", file); fd.append("phone", currentPhone); fd.append("prompt", prompt);
   try{
