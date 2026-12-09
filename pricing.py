@@ -1,5 +1,9 @@
+# pricing.py - Anorld Pricing v2.3
 import datetime
-from brain import get_left, get_trial_left
+import os
+import json
+import hashlib
+from brain import get_left, make_hash, load_usage
 
 PLANS = {
     "ZERO": {"price": 0, "daily_limit": 5, "monthly_limit": 0, "code_limit": 2, "label": "ANORLD ZERO (Free)"},
@@ -63,6 +67,20 @@ def is_code_question(text):
     keywords = ["code", "python", "html", "website", "app", "vibe", "build me", "javascript", "css", "create app", "make me app", "fix my code", "error", "program"]
     return any(k in t for k in keywords)
 
+def get_trial_left(phone):
+    # Fixed: brain.py v2.3 has check_trial() but no get_trial_left()
+    # So we read usage file here - same source, no crash
+    try:
+        phone_key = make_hash(phone)
+        day_key = datetime.datetime.now().strftime("%Y-%m-%d")
+        data = load_usage()
+        user_data = data.get(phone_key, {})
+        voice_left = 0 if user_data.get(f"voice_{day_key}") else 1
+        upload_left = 0 if user_data.get(f"upload_{day_key}") else 1
+        return {"voice": voice_left, "upload": upload_left}
+    except:
+        return {"voice": 1, "upload": 1}
+
 def check_code_limit(user):
     if user.get("plan") in ["PRO", "BUSINESS"]:
         return True, ""
@@ -72,7 +90,7 @@ def check_code_limit(user):
     if (user.get("code_today") or 0) >= 2:
         return False, (
             "Eish, you have used your 2 free code help for today.\n\n"
-            "Code / Vibe Coding uses a LOT of my OpenAI credit, so I have to protect it.\n\n"
+            "Code / Vibe Coding uses a LOT of my Anorld engine credit, so I have to protect it.\n\n"
             "Code is a PRO feature.\n"
             "Upgrade to PRO R25/month for 50 questions TOTAL per month - Text + Voice + Upload.\n\n"
             "Type PRO to upgrade, or ask me a non-code question (NSFAS, homework, prices, news, March and March)."
@@ -88,16 +106,16 @@ def get_usage_text(user):
     if plan == "ZERO":
         code_left = 2 - (user.get("code_today") or 0)
         return (
-            f"Plan: ZERO | Questions left today: {max(0, left)}/5 TOTAL (Text + Voice + Upload)\n"
+            f"You're on ZERO | Questions left today: {max(0, left)}/5 TOTAL (Text + Voice + Upload)\n"
             f"Voice trial left today: {trial.get('voice', 0)}/1 🎤 | Upload trial left today: {trial.get('upload', 0)}/1 📎\n"
             f"Free code left: {max(0, code_left)}/2\n"
             f"Type MENU to upgrade to PRO R25 for 50 TOTAL per month."
         )
     if plan == "PRO":
-        return f"Plan: PRO | Questions left this month: {max(0, left)}/50 TOTAL (Text + Voice + Upload) | Voice + Upload included, no trial limit | Code: Full code, no limit\nType MENU to upgrade to BUSINESS R50 for 150 TOTAL."
+        return f"You're on PRO | Questions left this month: {max(0, left)}/50 TOTAL (Text + Voice + Upload) | Voice + Upload included, no trial limit | Code: Full code, no limit\nType MENU to upgrade to BUSINESS R50 for 150 TOTAL."
     if plan == "BUSINESS":
-        return f"Plan: BUSINESS | Questions left this month: {max(0, left)}/150 TOTAL (Text + Voice + Upload) | Voice + Upload included, no trial limit | Code: Full code, no limit\nThank you for using Anorld Business."
-    return f"Plan: {plan}"
+        return f"You're on BUSINESS | Questions left this month: {max(0, left)}/150 TOTAL (Text + Voice + Upload) | Voice + Upload included, no trial limit | Code: Full code, no limit\nThank you for using Anorld Business."
+    return f"You're on {plan}"
 
 def check_can_ask(user):
     # Expiry check only - counting is done in brain.py check_and_use()
