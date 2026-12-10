@@ -1,4 +1,4 @@
-# brain.py - Anorld Brain v2.5 - Knows World, Lives in SA - FIXED for Dec 2026 Gemini 3.x
+# brain.py - Anorld Brain v2.6 - Knows World, Lives in SA - Gemini + Groq Llama fallback + 10/day
 import os
 import json
 import hashlib
@@ -6,6 +6,7 @@ import requests
 from datetime import datetime
 
 ANORLD_API_KEY = os.getenv("GEMINI_API_KEY", "") or os.getenv("GOOGLE_API_KEY", "")
+GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
 
 USAGE_FILE = "anorld_usage.json"
 
@@ -37,7 +38,7 @@ NEVER give full 200-line app to free users.
 For PRO users, give full code.
 
 PLAN RULE:
-ZERO: 5 questions per day, 2 code per day.
+ZERO: 10 questions per day, 2 code per day.
 PRO R25: 50 questions per month.
 BUSINESS R50: 150 questions per month.
 If user hits limit, point to MENU, do not beg.
@@ -76,7 +77,7 @@ def check_and_use(phone, plan):
         user_data["day"] = day_key
         user_data["day_count"] = 0
     user_data["plan"] = plan
-    limit = 5
+    limit = 10
     used = user_data["day_count"]
     is_monthly = False
     if plan == "PRO":
@@ -104,18 +105,17 @@ def get_left(phone, plan):
     day_key = now.strftime("%Y-%m-%d")
     data = load_usage()
     user_data = data.get(phone_key, {"month": month_key, "month_count": 0, "day": day_key, "day_count": 0})
-    # FIXED v2.5: Reset check - same as check_and_use, so USAGE is correct on new day/month
     if user_data.get("month") != month_key:
         if plan in ["PRO", "BUSINESS"]:
             return 50 if plan == "PRO" else 150
     if user_data.get("day") != day_key:
         if plan == "ZERO":
-            return 5
+            return 10
     if plan == "PRO":
         return 50 - user_data.get("month_count", 0)
     if plan == "BUSINESS":
         return 150 - user_data.get("month_count", 0)
-    return 5 - user_data.get("day_count", 0)
+    return 10 - user_data.get("day_count", 0)
 
 def check_trial(phone, kind):
     phone_key = make_hash(phone)
@@ -131,7 +131,6 @@ def check_trial(phone, kind):
     save_usage(data)
     return True
 
-# FIXED Dec 2026: Gemini 2.0 / 1.5 are DEAD. Use 3.8 / 3.5 as per Render logs
 ANORLD_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-2.5-flash"]
 
 def _ask_engine_1(prompt):
@@ -152,6 +151,24 @@ def _ask_engine_1(prompt):
             print(f"Anorld engine {model} failed: {e}")
             continue
     raise Exception(last_err or "All Anorld engines failed")
+
+def _ask_engine_groq(prompt):
+    # Engine 3 - Meta Llama via Groq - FREE fallback when Gemini is slow / fails
+    if not GROQ_API_KEY:
+        raise Exception("No GROQ_API_KEY")
+    url = "https://api.groq.com/openai/v1/chat/completions"
+    headers = {"Authorization": f"Bearer {GROQ_API_KEY}", "Content-Type": "application/json"}
+    payload = {
+        "model": "llama-3.3-70b-versatile",
+        "messages": [{"role": "user", "content": prompt}],
+        "max_tokens": 800,
+        "temperature": 0.7
+    }
+    r = requests.post(url, json=payload, headers=headers, timeout=15)
+    if r.status_code != 200:
+        raise Exception(f"Groq {r.status_code}: {r.text[:200]}")
+    data = r.json()
+    return data["choices"][0]["message"]["content"]
 
 def _ask_engine_2(prompt):
     if not os.getenv("OPENAI_API_KEY"):
@@ -185,7 +202,7 @@ def anorld_think(user_text, papers="", news="", prices="", user=None, history=No
     allowed, limit, used, phone_key = check_and_use(phone, plan)
     if not allowed:
         if plan == "ZERO":
-            return "You used your 5 free questions today. Type MENU and upgrade to PRO R25 for 50 questions per month."
+            return "You used your 10 free questions today. Type MENU and upgrade to PRO R25 for 50 questions per month."
         if plan == "PRO":
             return "You used all 50 PRO questions this month. Type MENU to upgrade to BUSINESS R50 for 150 questions, or wait for next month."
         if plan == "BUSINESS":
@@ -211,7 +228,11 @@ At the very end, on a new line, write: Questions left: {left} / {limit}
     try:
         return _ask_engine_1(prompt)
     except Exception as e:
-        print(f"Anorld engine 1 failed, trying engine 2: {e}")
+        print(f"Anorld engine 1 (Gemini) failed, trying Groq Llama: {e}")
+    try:
+        return _ask_engine_groq(prompt)
+    except Exception as e:
+        print(f"Groq Llama failed, trying engine 2 (OpenAI): {e}")
     try:
         return _ask_engine_2(prompt)
     except Exception as e:
@@ -223,7 +244,7 @@ def get_reply(message, phone="web-guest"):
     low = msg.lower()
     if low in ["menu", "plans", "pricing", "price"]:
         return """🧠 ANORLD AI - Plans:
-ZERO - FREE - 5 questions / day
+ZERO - FREE - 10 questions / day
 PRO - R25/month - 50 questions / month
 BUSINESS - R50/month - 150 questions / month
 Type BUY PRO to upgrade.
