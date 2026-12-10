@@ -64,7 +64,6 @@ def get_user(phone):
     user["questions_today"] = user.get("questions_today") or 0
     user["code_today"] = user.get("code_today") or 0
     user["questions_this_month"] = user.get("questions_this_month") or 0
-    # Always keep phone in user dict - brain.py needs it for counting
     user["phone"] = phone
     return user
 
@@ -106,7 +105,7 @@ def get_history(phone, limit=5):
 
 def increment_questions(phone, is_code=False):
     # IMPORTANT: Question counting is now done ONLY in brain.py check_and_use()
-    # - Text + Voice + Upload share ONE total: ZERO 5/day, PRO 50/month, BUSINESS 150/month
+    # - Text + Voice + Upload share ONE total: ZERO 10/day, PRO 50/month, BUSINESS 150/month
     # - Voice trial 1/day + Upload trial 1/day for ZERO
     # If we also counted here, 1 question would use 2. So here we ONLY count CODE.
     # This keeps pricing.py check_code_limit() (2 free code per day) working.
@@ -166,7 +165,6 @@ def forget_user(phone):
     c.execute("DELETE FROM chats WHERE phone=?", (phone,))
     conn.commit()
     conn.close()
-    # Also delete brain.py usage - otherwise Questions left would stay used after Forget me
     try:
         if os.path.exists(USAGE_FILE):
             with open(USAGE_FILE, "r") as f:
