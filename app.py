@@ -23,7 +23,7 @@ try:
 except Exception as e:
     print(f"❌ Import error: {e}")
     MENU_TEXT = "MENU - ZERO Free, PRO R25, BUSINESS R50"
-    def get_left(phone, plan): return 5
+    def get_left(phone, plan): return 10
     def get_usage_text(user): return "You're on ZERO"
     def check_can_ask(user): return True, ""
     def get_reply(message, phone):
@@ -164,7 +164,6 @@ def api_chat():
             return jsonify({"reply": MENU_TEXT, "plan": "ZERO", "left": get_left(phone, "ZERO")})
         if low in ["usage", "usages", "how many left", "left", "how many do i have left"]:
             return jsonify({"reply": get_usage_text(user), "plan": "ZERO", "left": get_left(phone, "ZERO")})
-        # PRO / BUSINESS - UNDER MAINTENANCE - FREE, does NOT use a question
         if low in ["pro", "buy pro", "upgrade", "upgrade to pro", "get pro", "pro r25", "business", "buy business", "upgrade to business", "business r50", "pay", "buy", "upgrade to business r50", "upgrade to pro r25"]:
             return jsonify({"reply": """⚠️ ANORLD PRO / BUSINESS - Currently Under Maintenance
 
@@ -348,6 +347,31 @@ def admin():
           <p style="font-size:12px;color:#94a3b8">© 2026 Anorld AI • Developed in North West, South Africa</p>
         </body></html>
         """
+    today_key = datetime.now().strftime("%Y-%m-%d")
+    month_key = datetime.now().strftime("%Y-%m")
+    questions_today = 0
+    questions_month = 0
+    users_today = 0
+    users_total = 0
+    voice_today = 0
+    upload_today = 0
+    try:
+        if os.path.exists("anorld_usage.json"):
+            with open("anorld_usage.json", "r") as f:
+                usage = json.load(f)
+            users_total = len(usage)
+            for u in usage.values():
+                if u.get("day") == today_key:
+                    questions_today += u.get("day_count", 0)
+                    users_today += 1
+                    if u.get(f"voice_{today_key}"):
+                        voice_today += 1
+                    if u.get(f"upload_{today_key}"):
+                        upload_today += 1
+                if u.get("month") == month_key:
+                    questions_month += u.get("month_count", 0)
+    except Exception as e:
+        print("Admin stats error:", e)
     path = "feedback.json"
     items = []
     if os.path.exists(path):
@@ -378,7 +402,19 @@ def admin():
     <html><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>Anorld Admin - Feedback</title></head>
     <body style="font-family:Arial;background:#EEF1FF;padding:16px;color:#1e1b4b">
       <h2>🧠 Anorld AI - Learning Dashboard</h2>
-      <p><b>Knows The World, Lives In South Africa</b></p>
+      <p><b>Knows The World, Lives In South Africa</b> • Today: {today_key}</p>
+      <h3>📊 TODAY - {today_key}</h3>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <div style="background:#fff;padding:12px;border-radius:12px;flex:1;text-align:center;min-width:110px"><b>❓ QUESTIONS TODAY</b><br><span style="font-size:24px">{questions_today}</span><br><small>/ 10 per person</small></div>
+        <div style="background:#fff;padding:12px;border-radius:12px;flex:1;text-align:center;min-width:110px"><b>👥 USERS TODAY</b><br><span style="font-size:24px">{users_today}</span></div>
+        <div style="background:#fff;padding:12px;border-radius:12px;flex:1;text-align:center;min-width:110px"><b>🎤 VOICE TODAY</b><br><span style="font-size:24px">{voice_today}</span></div>
+        <div style="background:#fff;padding:12px;border-radius:12px;flex:1;text-align:center;min-width:110px"><b>📎 UPLOADS TODAY</b><br><span style="font-size:24px">{upload_today}</span></div>
+      </div>
+      <div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap">
+        <div style="background:#EEF1FF;padding:12px;border-radius:12px;flex:1;text-align:center;border:1px solid #D6DEFF"><b>📅 THIS MONTH</b><br><span style="font-size:20px">{questions_month} questions</span></div>
+        <div style="background:#EEF1FF;padding:12px;border-radius:12px;flex:1;text-align:center;border:1px solid #D6DEFF"><b>👥 TOTAL USERS EVER</b><br><span style="font-size:20px">{users_total}</span></div>
+      </div>
+      <h3 style="margin-top:20px">👍 / 👎 FEEDBACK</h3>
       <div style="display:flex;gap:10px">
         <div style="background:#D6DEFF;padding:12px;border-radius:12px;flex:1;text-align:center"><b>👍 GOOD</b><br><span style="font-size:24px">{good}</span></div>
         <div style="background:#FECACA;padding:12px;border-radius:12px;flex:1;text-align:center"><b>👎 BAD</b><br><span style="font-size:24px">{bad}</span></div>
