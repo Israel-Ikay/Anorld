@@ -4,11 +4,9 @@ import os, requests
 ANORLD_API_KEY = os.getenv("GEMINI_API_KEY", "") or os.getenv("GOOGLE_API_KEY", "")
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
 
-# FIXED: 3.8 first, removed fake gemini-4-hydrogen
 ANORLD_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-2.5-flash"]
 
 def _get_openai_client():
-    # Lazy - only created when actually needed, won't crash import if no key
     from openai import OpenAI
     key = os.getenv("OPENAI_API_KEY", "")
     if not key:
@@ -91,18 +89,14 @@ def search_sa_prices(query):
             if ANORLD_API_KEY:
                 return _anorld_price(prompt)
         except Exception as e:
-            print(f"Anorld price Gemini failed, trying Groq: {e}")
+            print(f"Anorld price Gemini failed, trying Groq rescue: {e}")
         try:
             if GROQ_API_KEY:
                 return _groq_price(prompt)
         except Exception as e:
             print(f"Groq price failed, trying OpenAI: {e}")
         client = _get_openai_client()
-        resp = client.chat.completions.create(
-            model="gpt-4o-mini",
-            messages=[{"role": "user", "content": prompt}],
-            max_tokens=200, temperature=0.3
-        )
+        resp = client.chat.completions.create(model="gpt-4o-mini", messages=[{"role": "user", "content": prompt}], max_tokens=200, temperature=0.3)
         return resp.choices[0].message.content
     except:
         return ""
