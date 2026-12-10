@@ -153,17 +153,11 @@ def _ask_engine_1(prompt):
     raise Exception(last_err or "All Anorld engines failed")
 
 def _ask_engine_groq(prompt):
-    # Engine 3 - Meta Llama via Groq - FREE fallback when Gemini is slow / fails
     if not GROQ_API_KEY:
         raise Exception("No GROQ_API_KEY")
     url = "https://api.groq.com/openai/v1/chat/completions"
     headers = {"Authorization": f"Bearer {GROQ_API_KEY}", "Content-Type": "application/json"}
-    payload = {
-        "model": "llama-3.3-70b-versatile",
-        "messages": [{"role": "user", "content": prompt}],
-        "max_tokens": 800,
-        "temperature": 0.7
-    }
+    payload = {"model": "llama-3.3-70b-versatile", "messages": [{"role": "user", "content": prompt}], "max_tokens": 800, "temperature": 0.7}
     r = requests.post(url, json=payload, headers=headers, timeout=15)
     if r.status_code != 200:
         raise Exception(f"Groq {r.status_code}: {r.text[:200]}")
@@ -175,12 +169,7 @@ def _ask_engine_2(prompt):
         raise Exception("No OPENAI_API_KEY")
     from openai import OpenAI
     client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
-    resp = client.chat.completions.create(
-        model="gpt-4o-mini",
-        messages=[{"role": "user", "content": prompt}],
-        max_tokens=600,
-        temperature=0.7
-    )
+    resp = client.chat.completions.create(model="gpt-4o-mini", messages=[{"role": "user", "content": prompt}], max_tokens=600, temperature=0.7)
     return resp.choices[0].message.content
 
 def anorld_think(user_text, papers="", news="", prices="", user=None, history=None, message_type="text"):
@@ -194,11 +183,9 @@ def anorld_think(user_text, papers="", news="", prices="", user=None, history=No
     plan = user.get("plan") or "ZERO"
     platform = user.get("platform") or "Web"
     phone = user.get("phone") or user.get("phone_hashed") or "guest"
-
     if plan == "ZERO" and message_type in ["voice", "upload"]:
         if not check_trial(phone, message_type):
             return f"Eish, you already used your 1 free {message_type} today. Type MENU and upgrade to PRO R25 for unlimited voice + upload."
-
     allowed, limit, used, phone_key = check_and_use(phone, plan)
     if not allowed:
         if plan == "ZERO":
@@ -228,7 +215,7 @@ At the very end, on a new line, write: Questions left: {left} / {limit}
     try:
         return _ask_engine_1(prompt)
     except Exception as e:
-        print(f"Anorld engine 1 (Gemini) failed, trying Groq Llama: {e}")
+        print(f"Anorld engine 1 (Gemini) failed, trying Groq Llama rescue: {e}")
     try:
         return _ask_engine_groq(prompt)
     except Exception as e:
