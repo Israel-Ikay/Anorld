@@ -51,6 +51,21 @@ def transcribe_with_gemini(audio_bytes, mime="audio/webm"):
     except Exception as e:
         return None, str(e)
 
+def transcribe_with_groq_whisper(audio_bytes):
+    groq_key = os.environ.get("GROQ_API_KEY", "")
+    if not groq_key:
+        return None, "NO_GROQ_KEY"
+    try:
+        files = {"file": ("voice.webm", audio_bytes, "audio/webm")}
+        data = {"model": "whisper-large-v3", "response_format": "text"}
+        headers = {"Authorization": f"Bearer {groq_key}"}
+        r = requests.post("https://api.groq.com/openai/v1/audio/transcriptions", headers=headers, files=files, data=data, timeout=30)
+        if r.status_code == 200:
+            return r.text.strip(), None
+        return None, f"Groq {r.status_code}: {r.text[:200]}"
+    except Exception as e:
+        return None, str(e)
+
 def transcribe_with_openai(audio_path):
     try:
         from openai import OpenAI
@@ -169,7 +184,7 @@ def api_chat():
 
 Eish, thanks for wanting to upgrade! 🙏
 
-PRO R25 and BUSINESS R50 payments are currently under maintenance while we connect our new secure payment system (iKhokha).
+PRO R25 and BUSINESS R50 payments are currently under maintenance while we connect seamless secure payment system. 
 
 You are still on ZERO - FREE for now:
 ✅ 10 free questions per day
@@ -206,6 +221,7 @@ def api_upload():
         if low.endswith('.pdf'):
             try:
                 import fitz
+                file.seek(0)
                 doc = fitz.open(stream=file.read(), filetype="pdf")
                 for page in doc:
                     content += page.get_text() + "\n"
@@ -215,6 +231,7 @@ def api_upload():
         elif low.endswith('.docx'):
             try:
                 import docx
+                file.seek(0)
                 d = docx.Document(file)
                 content = "\n".join([p.text for p in d.paragraphs])[:12000]
                 if not content.strip():
@@ -224,6 +241,7 @@ def api_upload():
         elif low.endswith('.pptx'):
             try:
                 from pptx import Presentation
+                file.seek(0)
                 prs = Presentation(file)
                 texts = []
                 for slide in prs.slides:
@@ -237,6 +255,7 @@ def api_upload():
             gem_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
             if gem_key:
                 try:
+                    file.seek(0)
                     b64 = base64.b64encode(file.read()).decode('utf-8')
                     mime = "image/jpeg" if low.endswith(('.jpg','.jpeg')) else "image/png"
                     url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent?key={gem_key}"
@@ -250,11 +269,13 @@ def api_upload():
             content = f"[User uploaded a photo named {filename}. Describe what you see and answer: {prompt}]"
         elif low.endswith(('.txt', '.csv', '.md')):
             try:
+                file.seek(0)
                 content = file.read().decode('utf-8', errors='ignore')[:12000]
             except:
                 content = f"[File: {filename}]"
         else:
             try:
+                file.seek(0)
                 content = file.read().decode('utf-8', errors='ignore')[:12000]
                 if not content.strip():
                     content = f"[File: {filename} - type not fully supported, please send as PDF or photo]"
@@ -288,7 +309,9 @@ def api_voice():
         transcript = None
         err = None
         gem_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
-        if gem_key:
+        transcript, err = transcribe_with_groq_whisper(audio_bytes)
+        print(f"Groq Whisper: {transcript} err: {err}")
+        if not transcript and gem_key:
             transcript, err = transcribe_with_gemini(audio_bytes, mime="audio/webm")
             print(f"Gemini transcript: {transcript} err: {err}")
         if not transcript and os.environ.get("OPENAI_API_KEY"):
@@ -297,8 +320,8 @@ def api_voice():
                 f.write(audio_bytes)
             transcript, err = transcribe_with_openai(tmp)
         if not transcript:
-            if not gem_key and not os.environ.get("OPENAI_API_KEY"):
-                return jsonify({"error": "Voice not set up yet - owner must add GEMINI_API_KEY in Render > Environment. For now please TYPE your question."}), 500
+            if not os.environ.get("GROQ_API_KEY") and not gem_key and not os.environ.get("OPENAI_API_KEY"):
+                return jsonify({"error": "Voice not set up yet - owner must add GROQ_API_KEY in Render > Environment. For now please TYPE your question."}), 500
             return jsonify({"error": "I couldn't hear that clearly. Speak louder, closer to phone, no background noise, try again."}), 400
         try:
             from brain import get_reply_voice
@@ -401,7 +424,7 @@ def admin():
     <!DOCTYPE html>
     <html><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>Anorld Admin - Feedback</title></head>
     <body style="font-family:Arial;background:#EEF1FF;padding:16px;color:#1e1b4b">
-      <h2>🧠 Anorld AI - Learning Dashboard</h2>
+      <h2>🧠 Anorld AI - Insights Dashboard</h2>
       <p><b>Knows The World, Lives In South Africa</b> • Today: {today_key}</p>
       <h3>📊 TODAY - {today_key}</h3>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
