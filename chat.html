@@ -29,7 +29,6 @@ header{background:#1e1b4b;color:#fff;padding:16px 14px 14px;text-align:center;po
 .msg-actions{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
 .msg-actions button{padding:6px 10px;border:1px solid #D6DEFF;background:#EEF1FF;border-radius:20px;font-size:12px;cursor:pointer;color:#1e1b4b}
 .msg-actions button:active{background:#1e1b4b;color:#fff}
-/* COPY WHOLE CHAT BAR */
 #chatTools{max-width:700px;margin:10px auto 0 auto;padding:0 12px;display:flex;gap:8px;flex-wrap:wrap}
 #chatTools button{padding:9px 14px;border:1px solid #D6DEFF;background:#fff;border-radius:20px;font-size:13px;cursor:pointer;color:#1e1b4b;font-weight:bold}
 #chatTools button:active{background:#1e1b4b;color:#fff}
@@ -57,15 +56,18 @@ header{background:#1e1b4b;color:#fff;padding:16px 14px 14px;text-align:center;po
     <h2>ANORLD AI - Secure Chat</h2>
     <p>Knows The World, Lives In South Africa<br>Login with Phone to continue</p>
     <div id="loginMsg"></div>
-    <input id="phoneInput" placeholder="+27 82 123 4567" inputmode="tel" value="+27 ">
-    <button class="btn-primary" onclick="sendCode()">Send SMS Code</button>
+    <!-- FIX: autocomplete off, no saved number, always starts as +27 only -->
+    <form autocomplete="off" onsubmit="sendCode();return false;">
+      <input id="phoneInput" placeholder="+27 82 123 4567" inputmode="tel" autocomplete="off" name="anorld-phone-new" value="+27 ">
+      <button type="submit" class="btn-primary">Send SMS Code</button>
+    </form>
     <div id="codeBox">
-      <input id="codeInput" placeholder="Enter 6-digit code" inputmode="numeric" maxlength="6">
+      <input id="codeInput" placeholder="Enter 6-digit code" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
       <button class="btn-primary" onclick="verifyCode()">Verify & Chat ➤</button>
       <p style="font-size:12px">Demo code for now: <b>123456</b> - SMS provider still being connected</p>
     </div>
     <button class="btn-ghost" onclick="continueAsGuest()">Continue as Guest →</button>
-    <p style="font-size:11px;color:#94a3b8;margin-top:8px">© 2026 Anorld AI • A product of PageIT CBC<br>Your number is only used to keep your chats + plan safe. Type DELETE ME anytime to delete your data.</p>
+    <p style="font-size:11px;color:#94a3b8;margin-top:8px">© 2026 Anorld AI • A product of PageIT CBC<br>Your number is hashed + masked. We never show your full number. Type DELETE ME anytime to delete your data.</p>
   </div>
 </div>
 <div id="wake">⏳ Anorld is waking up (Render free tier sleeps) - please wait 20-30 secs, don't refresh...</div>
@@ -99,10 +101,24 @@ header{background:#1e1b4b;color:#fff;padding:16px 14px 14px;text-align:center;po
 let phone = localStorage.getItem('anorld_phone') || localStorage.getItem('anorld_guest_id') || '';
 let isLoggedIn = !!localStorage.getItem('anorld_logged_in');
 let pendingFile=null, pendingFileName="", lastQ="", lastA="", mediaRecorder=null, audioChunks=[], isRecording=false;
-// Keep a clean history for Copy Whole Chat - no buttons, just text
 let chatHistory = [];
-function showLogin(){ document.getElementById('loginWall').style.display='flex'; document.getElementById('logoutBtn').style.display='none'; }
-function hideLogin(){ document.getElementById('loginWall').style.display='none'; document.getElementById('logoutBtn').style.display='block'; document.getElementById('left').textContent=`Questions left today: 10 / 10 • Your ID: ${phone.slice(0,12)}**** • Type DELETE ME to delete your data`; }
+function maskPhone(p){
+  if(!p) return 'Guest';
+  if(p.startsWith('guest-')) return 'Guest ' + p.slice(6,10) + '****';
+  const clean = p.replace(/[^0-9+]/g,'');
+  if(clean.length < 7) return '+27 ****' + clean.slice(-4);
+  return clean.slice(0,3) + ' ****' + clean.slice(-4);
+}
+function clearLoginBox(){
+  const inp = document.getElementById('phoneInput');
+  if(inp) inp.value = '+27 ';
+  const code = document.getElementById('codeInput');
+  if(code) code.value = '';
+  document.getElementById('codeBox').style.display='none';
+  document.getElementById('loginMsg').textContent='';
+}
+function showLogin(){ clearLoginBox(); document.getElementById('loginWall').style.display='flex'; document.getElementById('logoutBtn').style.display='none'; }
+function hideLogin(){ document.getElementById('loginWall').style.display='none'; document.getElementById('logoutBtn').style.display='block'; document.getElementById('left').textContent=`Questions left today: 10 / 10 • Your ID: ${maskPhone(phone)} • Type DELETE ME to delete your data`; }
 function sendCode(){
   const p = document.getElementById('phoneInput').value.trim();
   if(p.length < 10){ document.getElementById('loginMsg').textContent='Enter a valid phone number, e.g. +27 82 123 4567'; return; }
@@ -115,14 +131,16 @@ function verifyCode(){
   const code = document.getElementById('codeInput').value.trim();
   if(code !== '123456'){ document.getElementById('loginMsg').textContent='Wrong code. Demo code is 123456. Try again.'; document.getElementById('loginMsg').style.color='#dc2626'; return; }
   localStorage.setItem('anorld_logged_in','1'); localStorage.setItem('anorld_phone', phone); isLoggedIn = true; hideLogin();
-  addMsg('Sawubona! 👋 Welcome back, you are logged in as '+phone+'\n\nAsk me anything, upload a file (📎), or tap 🎤 to talk.\n\n📋 NEW: Every message now has a Copy button - copy your prompt OR my answer with one tap.\n\n📋 NEW: Top button Copy Whole Chat copies the FULL conversation in one tap.\n\n🔒 Privacy: Type MY DATA to see what I store. Type DELETE ME to delete it all.','ai');
+  // Clear the box immediately so number never stays visible
+  clearLoginBox();
+  addMsg('Sawubona! 👋 Welcome back, you are logged in as '+maskPhone(phone)+'\n\nAsk me anything, upload a file (📎), or tap 🎤 to talk.\n\n📋 Copy per message + 📋 Copy Whole Chat at top - no highlighting.\n\n🔒 Privacy: Your number is hashed + masked. Type MY DATA to see what I store. Type DELETE ME to delete it all.','ai');
 }
 function continueAsGuest(){
   if(!phone){ phone = 'guest-' + Math.random().toString(36).slice(2,10) + Date.now().toString(36).slice(-4); localStorage.setItem('anorld_guest_id', phone); }
-  localStorage.setItem('anorld_logged_in','guest'); hideLogin();
-  addMsg('Sawubona! 👋 I am Anorld - Knows The World, Lives In South Africa.\n\nYou are continuing as Guest. Ask me anything, upload a file (📎), or tap 🎤 to talk.\n\n📋 NEW: Every message now has a Copy button - copy your prompt OR my answer with one tap, no highlighting needed.\n\n📋 NEW: Top button Copy Whole Chat copies the FULL conversation in one tap.\n\n🔒 Privacy: I store only a hashed ID + your chats. Type MY DATA to see what I store. Type DELETE ME to delete it all.','ai');
+  localStorage.setItem('anorld_logged_in','guest'); hideLogin(); clearLoginBox();
+  addMsg('Sawubona! 👋 I am Anorld - Knows The World, Lives In South Africa.\n\nYou are continuing as Guest ('+maskPhone(phone)+'). Ask me anything, upload a file (📎), or tap 🎤 to talk.\n\n📋 Copy per message + 📋 Copy Whole Chat at top - no highlighting.\n\n🔒 Privacy: I store only a hashed ID + your chats. Type MY DATA to see what I store. Type DELETE ME to delete it all.','ai');
 }
-function logout(){ localStorage.removeItem('anorld_logged_in'); localStorage.removeItem('anorld_phone'); document.getElementById('chat').innerHTML=''; chatHistory=[]; document.getElementById('codeBox').style.display='none'; document.getElementById('loginMsg').textContent=''; showLogin(); }
+function logout(){ localStorage.removeItem('anorld_logged_in'); localStorage.removeItem('anorld_phone'); document.getElementById('chat').innerHTML=''; chatHistory=[]; showLogin(); }
 function copyText(text, btn){
   const done = ()=>{ const old=btn.textContent; btn.textContent='✅ Copied!'; setTimeout(()=>btn.textContent=old, 1200); };
   if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(text).then(done).catch(()=>fallbackCopy(text, done)); }
@@ -131,13 +149,10 @@ function copyText(text, btn){
 function fallbackCopy(text, done){
   const ta=document.createElement('textarea'); ta.value=text; document.body.appendChild(ta); ta.select(); try{document.execCommand('copy'); done();}catch(e){ alert('Long-press to copy'); } ta.remove();
 }
-// COPY WHOLE CHAT - no highlighting
 function copyWholeChat(btn){
   if(chatHistory.length === 0){ alert('No chat yet to copy.'); return; }
   let full = "ANORLD AI - Knows The World, Lives In South Africa\nA product of PageIT CBC\n---\n\n";
-  chatHistory.forEach(m=>{
-    full += (m.who === 'me' ? "YOU: " : "ANORLD: ") + m.text + "\n\n";
-  });
+  chatHistory.forEach(m=>{ full += (m.who === 'me' ? "YOU: " : "ANORLD: ") + m.text + "\n\n"; });
   full += "---\nCopied from Anorld AI";
   const done = ()=>{ const old=btn.textContent; btn.textContent='✅ Whole Chat Copied!'; setTimeout(()=>btn.textContent=old, 1500); };
   if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(full).then(done).catch(()=>fallbackCopy(full, done)); }
@@ -177,7 +192,7 @@ async function sendChat(){
     const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:text,phone:phone}),signal:controller.signal});
     clearTimeout(timeout); wake.style.display='none';
     const d=await r.json(); lastA=d.reply||d.error||'No reply'; addMsg(lastA,'ai');
-    if(d.left!==undefined) document.getElementById('left').textContent=`Questions left today: ${d.left} / 10 • Your ID: ${phone.slice(0,12)}**** • Type DELETE ME to delete your data`;
+    if(d.left!==undefined) document.getElementById('left').textContent=`Questions left today: ${d.left} / 10 • Your ID: ${maskPhone(phone)} • Type DELETE ME to delete your data`;
     if(text.toLowerCase()!=='delete me') addFeedbackButtons();
   }catch(e){ wake.style.display='none'; addMsg('Eish, connection timed out. Tap ➤ again - second try is always fast, your question was NOT used up.','ai'); }
 }
@@ -193,7 +208,7 @@ function handleFile(input){
 async function doUpload(promptText){
   if(!pendingFile) return; addMsg('⏳ Reading '+pendingFileName+'...','ai');
   const fd=new FormData(); fd.append('file', pendingFile); fd.append('prompt', promptText); fd.append('phone', phone); lastQ=`[File: ${pendingFileName}] ${promptText}`;
-  try{ const r=await fetch('/api/upload',{method:'POST',body:fd}); const d=await r.json(); if(d.error){ addMsg('⚠️ '+d.error,'ai'); return; } lastA=d.reply; addMsg(lastA,'ai'); if(d.left!==undefined) document.getElementById('left').textContent=`Questions left today: ${d.left} / 10 • Your ID: ${phone.slice(0,12)}****`; addFeedbackButtons(); }catch(e){ addMsg('Eish, upload failed. Try a smaller PDF (<5 MB).','ai'); }
+  try{ const r=await fetch('/api/upload',{method:'POST',body:fd}); const d=await r.json(); if(d.error){ addMsg('⚠️ '+d.error,'ai'); return; } lastA=d.reply; addMsg(lastA,'ai'); if(d.left!==undefined) document.getElementById('left').textContent=`Questions left today: ${d.left} / 10 • Your ID: ${maskPhone(phone)}`; addFeedbackButtons(); }catch(e){ addMsg('Eish, upload failed. Try a smaller PDF (<5 MB).','ai'); }
   pendingFile=null; const b=document.getElementById('uploadBtns'); if(b) b.remove();
 }
 async function toggleVoice(){
@@ -203,10 +218,11 @@ async function toggleVoice(){
 async function sendVoice(){
   const blob=new Blob(audioChunks,{type:'audio/webm'}); if(blob.size<1000){ addMsg('⚠️ Voice too short. Hold 🎤, speak 3+ seconds loud.','ai'); return; } addMsg('⏳ Hearing your voice...','ai');
   const fd=new FormData(); fd.append('audio', blob, 'voice.webm'); fd.append('phone', phone);
-  try{ const r=await fetch('/api/voice',{method:'POST',body:fd}); const d=await r.json(); if(d.error){ addMsg('⚠️ '+d.error,'ai'); return; } lastQ='[Voice] '+(d.transcript||''); lastA=d.reply; addMsg('🗣️ You said: '+(d.transcript||''),'me'); addMsg(lastA,'ai'); if(d.left!==undefined) document.getElementById('left').textContent=`Questions left today: ${d.left} / 10 • Your ID: ${phone.slice(0,12)}****`; addFeedbackButtons(); }catch(e){ addMsg('Eish, voice failed. Type your question.','ai'); }
+  try{ const r=await fetch('/api/voice',{method:'POST',body:fd}); const d=await r.json(); if(d.error){ addMsg('⚠️ '+d.error,'ai'); return; } lastQ='[Voice] '+(d.transcript||''); lastA=d.reply; addMsg('🗣️ You said: '+(d.transcript||''),'me'); addMsg(lastA,'ai'); if(d.left!==undefined) document.getElementById('left').textContent=`Questions left today: ${d.left} / 10 • Your ID: ${maskPhone(phone)}`; addFeedbackButtons(); }catch(e){ addMsg('Eish, voice failed. Type your question.','ai'); }
 }
 window.onload=()=>{
-  if(isLoggedIn){ hideLogin(); addMsg('Sawubona! 👋 Welcome back - you are still logged in.\n\nAsk me anything, upload a file (📎), or tap 🎤 to talk.\n\n📋 NEW: Every message now has a Copy button + top button Copy Whole Chat.','ai'); }
+  clearLoginBox();
+  if(isLoggedIn){ hideLogin(); addMsg('Sawubona! 👋 Welcome back - you are still logged in as '+maskPhone(phone)+'.\n\nAsk me anything, upload a file (📎), or tap 🎤 to talk.\n\n📋 Copy per message + 📋 Copy Whole Chat at top - no highlighting.','ai'); }
   else { showLogin(); }
   fetch('/ping').catch(()=>{});
 };
