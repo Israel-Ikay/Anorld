@@ -1,229 +1,214 @@
 <!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Anorld AI - Chat</title>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anorld AI - Knows The World, Lives In South Africa</title>
 <style>
-*{box-sizing:border-box}
-html,body{margin:0;padding:0;height:100%;height:100dvh;overflow:hidden}
-body{font-family:Arial,sans-serif;background:#EEF1FF;color:#1e1b4b;display:flex;flex-direction:column;height:100vh;height:100dvh;overscroll-behavior:none;-webkit-text-size-adjust:100%}
-header{background:#D6DEFF;padding:12px 14px;padding-top:calc(12px + env(safe-area-inset-top));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#1e1b4b;text-align:center;flex-shrink:0}
-header .title{font-weight:bold;font-size:19px;text-align:center;width:100%}
-header .avatarRow{display:flex;align-items:center;justify-content:center;gap:8px}
-#login{max-width:400px;margin:auto;background:#fff;padding:20px;border-radius:16px;width:90%;box-shadow:0 4px 20px rgba(0,0,0,0.08);overflow-y:auto;max-height:calc(100dvh - 120px)}
-input{width:100%;padding:12px;margin:8px 0;border-radius:10px;border:1px solid #D6DEFF;background:#F8F9FF;font-size:16px;color:#1e1b4b}
-button{width:100%;padding:12px;background:#D6DEFF;border:none;border-radius:12px;font-weight:bold;font-size:16px;cursor:pointer;color:#1e1b4b}
-button:active{background:#B8C6FF}
-#guestBtn{background:#EEF1FF;color:#1e1b4b;margin-top:10px;border:1px solid #D6DEFF}
-#chat{display:none;flex-direction:column;flex:1;min-height:0}
-#messages{flex:1;min-height:0;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px;background:#EEF1FF;-webkit-overflow-scrolling:touch}
-.msg{background:#fff;padding:10px 12px;border-radius:14px;max-width:85%;white-space:pre-wrap;color:#1e1b4b;box-shadow:0 1px 4px rgba(0,0,0,0.05);word-break:break-word}
-.me{background:#D6DEFF;color:#1e1b4b;align-self:flex-end}
-.msg img{max-width:100%;border-radius:10px;margin-top:6px;display:block}
-.feedback{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap}
-.feedback button{width:auto !important;padding:4px 10px !important;font-size:14px !important;background:#EEF1FF !important;border:1px solid #D6DEFF !important;border-radius:20px !important}
-.feedback button.active{background:#D6DEFF !important}
-.downloadRow{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
-.downloadRow button{width:auto !important;padding:6px 12px !important;font-size:13px !important;background:#D6DEFF !important;border:none !important;border-radius:20px !important}
-#inputRow{display:flex;gap:6px;padding:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom));background:#EEF1FF;align-items:center;flex-shrink:0;position:sticky;bottom:0}
-#pill{flex:1;display:flex;align-items:center;gap:4px;background:#fff;border-radius:30px;padding:6px 8px;box-shadow:0 1px 4px rgba(0,0,0,0.06);min-width:0}
-#msgInput{flex:1;border:none !important;background:transparent !important;margin:0 !important;padding:10px 4px !important;font-size:16px;outline:none;min-width:0}
-.iconBtn{background:transparent !important;border:none !important;font-size:22px !important;cursor:pointer;padding:4px !important;width:auto !important;flex-shrink:0}
-#sendMsgBtn{width:52px !important;height:52px !important;border-radius:50% !important;background:#D6DEFF !important;color:#1e1b4b !important;font-size:22px !important;display:flex !important;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 2px 8px rgba(0,0,0,0.15);padding:0 !important}
-#sendMsgBtn:active{background:#B8C6FF !important}
-#planBar{background:#D6DEFF;padding:8px 12px;font-size:13px;color:#1e1b4b;text-align:center;font-weight:bold;width:100%;display:flex;align-items:center;justify-content:center;flex-shrink:0}
-small{color:#64748b}
-#copyright{text-align:center;font-size:11px;color:#94a3b8;padding:8px;line-height:1.4;flex-shrink:0}
-@media (max-width:480px){
-  header .title{font-size:17px}
-  .msg{max-width:92%;font-size:15px}
-  #msgInput{font-size:16px}
-  #copyright{font-size:10px;padding:6px}
-}
-@media (min-width:768px){
-  #chat{max-width:700px;width:100%;margin:0 auto}
-  header{max-width:700px;width:100%;margin:0 auto}
-  #planBar{max-width:700px;margin:0 auto}
-}
-</style>
-</head>
+body{font-family:Arial;background:#EEF1FF;margin:0;color:#1e1b4b}
+header{background:#1e1b4b;color:#fff;padding:16px 14px 14px;text-align:center;position:sticky;top:0;z-index:10}
+.logo-row{display:flex;align-items:center;justify-content:center;gap:8px}
+.logo-circle{width:56px;height:56px;background:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden}
+.logo-circle img{width:56px;height:56px;object-fit:cover;display:block;border-radius:50%}
+.logo-circle span{font-size:30px;font-weight:900;color:#1e1b4b;line-height:1;transform:translateY(-1px)}
+.logo-lock{font-size:22px}
+.header-title{margin-top:8px;font-size:18px;font-weight:900;letter-spacing:.5px}
+.header-sub{font-size:13px;opacity:.85;margin-top:4px}
+#loginWall{position:fixed;top:0;left:0;right:0;bottom:0;background:#EEF1FF;z-index:100;display:flex;align-items:center;justify-content:center;padding:16px}
+#loginCard{background:#fff;border-radius:20px;padding:22px;width:100%;max-width:360px;text-align:center;box-shadow:0 10px 30px rgba(30,27,75,.15)}
+#loginCard h2{margin:0 0 4px 0;font-size:20px}
+#loginCard p{font-size:13px;color:#64748b;margin:6px 0 14px 0;line-height:1.5}
+#loginCard input{width:100%;box-sizing:border-box;padding:13px;border-radius:12px;border:1px solid #D6DEFF;outline:none;font-size:15px;margin-bottom:10px}
+#loginCard button{width:100%;padding:13px;border:none;border-radius:12px;font-weight:bold;cursor:pointer;font-size:15px;margin-bottom:10px}
+.btn-primary{background:#1e1b4b;color:#fff}
+.btn-ghost{background:#EEF1FF;color:#1e1b4b}
+#codeBox{display:none}
+#loginMsg{font-size:13px;color:#dc2626;min-height:18px;margin-bottom:8px}
+#chat{padding:12px;padding-bottom:10px;max-width:700px;margin:auto}
+.msg{background:#fff;padding:12px 14px;border-radius:16px;margin-bottom:8px;white-space:pre-wrap;word-break:break-word;line-height:1.5}
+.msg.me{background:#D6DEFF;margin-left:20%}
+.msg.ai{margin-right:10%}
+.filebubble{background:#FEF3C7}
+.msg-actions{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.msg-actions button{padding:6px 10px;border:1px solid #D6DEFF;background:#EEF1FF;border-radius:20px;font-size:12px;cursor:pointer;color:#1e1b4b}
+.msg-actions button:active{background:#1e1b4b;color:#fff}
+/* COPY WHOLE CHAT BAR */
+#chatTools{max-width:700px;margin:10px auto 0 auto;padding:0 12px;display:flex;gap:8px;flex-wrap:wrap}
+#chatTools button{padding:9px 14px;border:1px solid #D6DEFF;background:#fff;border-radius:20px;font-size:13px;cursor:pointer;color:#1e1b4b;font-weight:bold}
+#chatTools button:active{background:#1e1b4b;color:#fff}
+#inputbar{position:fixed;bottom:0;left:0;right:0;background:#fff;padding:10px;display:flex;gap:6px;align-items:center;border-top:1px solid #ddd}
+#inputbar input{flex:1;padding:12px;border-radius:20px;border:1px solid #D6DEFF;outline:none}
+#inputbar button{padding:12px 14px;border:none;border-radius:50%;background:#1e1b4b;color:#fff;cursor:pointer;font-size:16px}
+#left{font-size:12px;text-align:center;color:#64748b;padding:6px}
+#uploadBtns{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+#uploadBtns button{padding:9px 11px;border-radius:20px;border:none;background:#1e1b4b;color:#fff;font-size:12px;cursor:pointer}
+#footer{text-align:center;font-size:11px;color:#94a3b8;padding:8px 12px 100px;line-height:1.6}
+#footer a{color:#1e1b4b;text-decoration:none;font-weight:bold}
+#wake{position:fixed;top:0;left:0;right:0;background:#FEF3C7;color:#92400e;text-align:center;padding:8px;font-size:13px;z-index:99;display:none}
+#logoutBtn{position:fixed;top:70px;right:10px;z-index:20;background:#fff;border:1px solid #D6DEFF;padding:6px 10px;border-radius:20px;font-size:12px;cursor:pointer;display:none}
+</style></head>
 <body>
+<div id="loginWall">
+  <div id="loginCard">
+    <div class="logo-row" style="margin-bottom:10px">
+      <div class="logo-circle">
+        <img src="anorld-logo.png" alt="A" onerror="this.style.display='none';document.getElementById('logoA2').style.display='block'">
+        <span id="logoA2" style="display:none">A</span>
+      </div>
+      <span class="logo-lock">🔒</span>
+    </div>
+    <h2>ANORLD AI - Secure Chat</h2>
+    <p>Knows The World, Lives In South Africa<br>Login with Phone to continue</p>
+    <div id="loginMsg"></div>
+    <input id="phoneInput" placeholder="+27 82 123 4567" inputmode="tel" value="+27 ">
+    <button class="btn-primary" onclick="sendCode()">Send SMS Code</button>
+    <div id="codeBox">
+      <input id="codeInput" placeholder="Enter 6-digit code" inputmode="numeric" maxlength="6">
+      <button class="btn-primary" onclick="verifyCode()">Verify & Chat ➤</button>
+      <p style="font-size:12px">Demo code for now: <b>123456</b> - SMS provider still being connected</p>
+    </div>
+    <button class="btn-ghost" onclick="continueAsGuest()">Continue as Guest →</button>
+    <p style="font-size:11px;color:#94a3b8;margin-top:8px">© 2026 Anorld AI • A product of PageIT CBC<br>Your number is only used to keep your chats + plan safe. Type DELETE ME anytime to delete your data.</p>
+  </div>
+</div>
+<div id="wake">⏳ Anorld is waking up (Render free tier sleeps) - please wait 20-30 secs, don't refresh...</div>
+<button id="logoutBtn" onclick="logout()">Logout</button>
 <header>
-  <div class="avatarRow">
-    <div style="width:36px;height:36px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:18px;color:#1e1b4b">A</div>
-    <div style="font-size:18px">🔒</div>
+  <div class="logo-row">
+    <div class="logo-circle">
+      <img src="anorld-logo.png" alt="A" onerror="this.style.display='none';document.getElementById('logoA').style.display='block'">
+      <span id="logoA" style="display:none">A</span>
+    </div>
+    <span class="logo-lock">🔒</span>
   </div>
-  <div class="title">ANORLD AI - Secure Chat</div>
+  <div class="header-title">ANORLD AI - Secure Chat</div>
+  <div class="header-sub">Knows The World, Lives In South Africa • You're on ZERO</div>
 </header>
-<div id="login">
-<h3 style="text-align:center">Login with Phone</h3>
-<p style="text-align:center"><small>Enter +27 number, we send real SMS code</small></p>
-<input id="phone" placeholder="+27765151465" value="+27">
-<div id="recaptcha-container"></div>
-<button id="sendBtn">Send SMS Code</button>
-<div id="codeBox" style="display:none">
-<input id="code" placeholder="Enter 6-digit SMS code">
-<button id="verifyBtn">Verify & Enter Chat</button>
+<div id="left">Loading...</div>
+<div id="chatTools">
+  <button id="copyAllBtn" onclick="copyWholeChat(this)">📋 Copy Whole Chat</button>
+  <button onclick="clearChatView()">🧹 Clear Screen</button>
 </div>
-<p id="loginMsg"><small></small></p>
-<button id="guestBtn">Continue as Guest</button>
-<p style="text-align:center"><small>Guest = 10 free questions / day. No SMS needed. Type MENU to see PRO.</small></p>
+<div id="chat"></div>
+<div id="footer">© 2026 Anorld AI • A product of PageIT CBC<br>Knows The World, Lives In South Africa • Developed in North West, South Africa<br><a href="#" onclick="document.getElementById('msgInput').value='MY DATA';sendChat();return false;">Privacy</a> • <a href="#" onclick="document.getElementById('msgInput').value='DELETE ME';sendChat();return false;">Delete My Data</a> • <a href="#" onclick="document.getElementById('msgInput').value='MENU';sendChat();return false;">Plans</a></div>
+<div id="inputbar">
+<button onclick="document.getElementById('fileInput').click()">📎</button>
+<input id="fileInput" type="file" accept=".pdf,.docx,.doc,.pptx,.txt,.csv,.jpg,.jpeg,.png,.webp" style="display:none" onchange="handleFile(this)">
+<input id="msgInput" placeholder="Ask Anorld anything..." onkeydown="if(event.key==='Enter') sendChat()">
+<button id="voiceBtn" onclick="toggleVoice()">🎤</button>
+<button onclick="sendChat()">➤</button>
 </div>
-<div id="chat">
-<div id="planBar">You're on ZERO</div>
-<div id="messages"></div>
-<div id="inputRow">
-  <div id="pill">
-    <input id="msgInput" placeholder="Message" autocomplete="off">
-    <button class="iconBtn" id="uploadBtn" title="Upload PDF / Photo / Doc">📎</button>
-    <input type="file" id="fileInput" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.csv,.md,.jpg,.jpeg,.png,.webp" style="display:none">
-    <button class="iconBtn" id="voiceBtn" title="Voice Note">🎤</button>
-  </div>
-  <button id="sendMsgBtn" title="Send">➤</button>
-</div>
-</div>
-<div id="copyright">
-© 2026 Anorld AI. All rights reserved. • Knows The World, Lives In South Africa. • POPIA Compliant • Developed in North West, South Africa
-</div>
-<script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, RecaptchaVerifier, signInWithPhoneNumber } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics.js";
-const firebaseConfig = { apiKey: "__FIREBASE_API_KEY__", authDomain: "__FIREBASE_AUTH_DOMAIN__", projectId: "__FIREBASE_PROJECT_ID__", storageBucket: "__FIREBASE_STORAGE_BUCKET__", messagingSenderId: "__FIREBASE_MESSAGING_SENDER_ID__", appId: "__FIREBASE_APP_ID__", measurementId: "__FIREBASE_MEASUREMENT_ID__" };
-const app = initializeApp(firebaseConfig);
-const analytics = getAnalytics(app);
-const auth = getAuth(app);
-auth.languageCode = 'en';
-let confirmationResult = null;
-let currentPhone = "web-guest";
-let mediaRecorder = null;
-let audioChunks = [];
-let lastQuestion = "";
-let lastAnswer = "";
-const recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', { size: 'normal' });
-window.addEventListener('load', () => {
-  const saved = localStorage.getItem('anorld_logged_in');
-  const savedPhone = localStorage.getItem('anorld_phone');
-  if(saved === 'yes' && savedPhone){ currentPhone = savedPhone; showChat(); addMsg("Welcome back! You're still logged in as " + savedPhone, false); }
-});
-function showChat(){ document.getElementById('login').style.display='none'; document.getElementById('chat').style.display='flex'; localStorage.setItem('anorld_logged_in', 'yes'); localStorage.setItem('anorld_phone', currentPhone); }
-async function downloadDoc(format){
-  const text = lastAnswer || "";
-  if(!text){ alert("No answer to download yet."); return; }
-  const title = (lastQuestion || "Anorld Document").slice(0,80);
-  try{
-    const res = await fetch(format === 'pdf' ? '/api/download-pdf' : '/api/download-docx', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({text, title})});
-    if(!res.ok){ alert("Download failed, try again."); return; }
-    const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a'); a.href = url; a.download = format === 'pdf' ? 'Anorld-Document.pdf' : 'Anorld-Document.docx'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
-  }catch(e){ alert("Download failed: " + e.message); }
+<script>
+let phone = localStorage.getItem('anorld_phone') || localStorage.getItem('anorld_guest_id') || '';
+let isLoggedIn = !!localStorage.getItem('anorld_logged_in');
+let pendingFile=null, pendingFileName="", lastQ="", lastA="", mediaRecorder=null, audioChunks=[], isRecording=false;
+// Keep a clean history for Copy Whole Chat - no buttons, just text
+let chatHistory = [];
+function showLogin(){ document.getElementById('loginWall').style.display='flex'; document.getElementById('logoutBtn').style.display='none'; }
+function hideLogin(){ document.getElementById('loginWall').style.display='none'; document.getElementById('logoutBtn').style.display='block'; document.getElementById('left').textContent=`Questions left today: 10 / 10 • Your ID: ${phone.slice(0,12)}**** • Type DELETE ME to delete your data`; }
+function sendCode(){
+  const p = document.getElementById('phoneInput').value.trim();
+  if(p.length < 10){ document.getElementById('loginMsg').textContent='Enter a valid phone number, e.g. +27 82 123 4567'; return; }
+  phone = p; localStorage.setItem('anorld_phone', phone);
+  document.getElementById('loginMsg').textContent='SMS code sent (demo: use 123456 for now - real SMS coming soon)';
+  document.getElementById('loginMsg').style.color='#16a34a';
+  document.getElementById('codeBox').style.display='block';
 }
-function addMsg(text, me, showFeedback=false){
-  const d=document.createElement('div'); d.className='msg'+(me?' me':''); d.textContent=text;
-  if(showFeedback){
-    const fb=document.createElement('div'); fb.className='feedback';
-    const up=document.createElement('button'); up.textContent='👍 Helpful';
-    const down=document.createElement('button'); down.textContent='👎 Not helpful';
-    up.onclick=()=>{ sendFeedback('good', up, down); };
-    down.onclick=()=>{ sendFeedback('bad', down, up); };
-    fb.appendChild(up); fb.appendChild(down); d.appendChild(fb);
-    const dl=document.createElement('div'); dl.className='downloadRow';
-    const pdfBtn=document.createElement('button'); pdfBtn.textContent='⬇️ Download PDF';
-    const docxBtn=document.createElement('button'); docxBtn.textContent='📄 Download Word';
-    pdfBtn.onclick=()=>downloadDoc('pdf');
-    docxBtn.onclick=()=>downloadDoc('docx');
-    dl.appendChild(pdfBtn); dl.appendChild(docxBtn); d.appendChild(dl);
+function verifyCode(){
+  const code = document.getElementById('codeInput').value.trim();
+  if(code !== '123456'){ document.getElementById('loginMsg').textContent='Wrong code. Demo code is 123456. Try again.'; document.getElementById('loginMsg').style.color='#dc2626'; return; }
+  localStorage.setItem('anorld_logged_in','1'); localStorage.setItem('anorld_phone', phone); isLoggedIn = true; hideLogin();
+  addMsg('Sawubona! 👋 Welcome back, you are logged in as '+phone+'\n\nAsk me anything, upload a file (📎), or tap 🎤 to talk.\n\n📋 NEW: Every message now has a Copy button - copy your prompt OR my answer with one tap.\n\n📋 NEW: Top button Copy Whole Chat copies the FULL conversation in one tap.\n\n🔒 Privacy: Type MY DATA to see what I store. Type DELETE ME to delete it all.','ai');
+}
+function continueAsGuest(){
+  if(!phone){ phone = 'guest-' + Math.random().toString(36).slice(2,10) + Date.now().toString(36).slice(-4); localStorage.setItem('anorld_guest_id', phone); }
+  localStorage.setItem('anorld_logged_in','guest'); hideLogin();
+  addMsg('Sawubona! 👋 I am Anorld - Knows The World, Lives In South Africa.\n\nYou are continuing as Guest. Ask me anything, upload a file (📎), or tap 🎤 to talk.\n\n📋 NEW: Every message now has a Copy button - copy your prompt OR my answer with one tap, no highlighting needed.\n\n📋 NEW: Top button Copy Whole Chat copies the FULL conversation in one tap.\n\n🔒 Privacy: I store only a hashed ID + your chats. Type MY DATA to see what I store. Type DELETE ME to delete it all.','ai');
+}
+function logout(){ localStorage.removeItem('anorld_logged_in'); localStorage.removeItem('anorld_phone'); document.getElementById('chat').innerHTML=''; chatHistory=[]; document.getElementById('codeBox').style.display='none'; document.getElementById('loginMsg').textContent=''; showLogin(); }
+function copyText(text, btn){
+  const done = ()=>{ const old=btn.textContent; btn.textContent='✅ Copied!'; setTimeout(()=>btn.textContent=old, 1200); };
+  if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(text).then(done).catch(()=>fallbackCopy(text, done)); }
+  else fallbackCopy(text, done);
+}
+function fallbackCopy(text, done){
+  const ta=document.createElement('textarea'); ta.value=text; document.body.appendChild(ta); ta.select(); try{document.execCommand('copy'); done();}catch(e){ alert('Long-press to copy'); } ta.remove();
+}
+// COPY WHOLE CHAT - no highlighting
+function copyWholeChat(btn){
+  if(chatHistory.length === 0){ alert('No chat yet to copy.'); return; }
+  let full = "ANORLD AI - Knows The World, Lives In South Africa\nA product of PageIT CBC\n---\n\n";
+  chatHistory.forEach(m=>{
+    full += (m.who === 'me' ? "YOU: " : "ANORLD: ") + m.text + "\n\n";
+  });
+  full += "---\nCopied from Anorld AI";
+  const done = ()=>{ const old=btn.textContent; btn.textContent='✅ Whole Chat Copied!'; setTimeout(()=>btn.textContent=old, 1500); };
+  if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(full).then(done).catch(()=>fallbackCopy(full, done)); }
+  else fallbackCopy(full, done);
+}
+function clearChatView(){
+  if(!confirm('Clear screen? This only clears what you SEE. Your chats on server stay until you type DELETE ME.')) return;
+  document.getElementById('chat').innerHTML=''; chatHistory=[];
+  addMsg('Screen cleared 🧹 Ask me anything new. Your old chats are still saved - type DELETE ME to delete them permanently.','ai');
+}
+function addMsg(text, who, isFile=false){
+  chatHistory.push({who: who, text: text});
+  const d=document.createElement('div'); d.className='msg '+who+(isFile?' filebubble':'');
+  const p=document.createElement('div'); p.textContent=text; d.appendChild(p);
+  const actions=document.createElement('div'); actions.className='msg-actions';
+  const copyBtn=document.createElement('button'); copyBtn.textContent='📋 Copy'; copyBtn.onclick=()=>copyText(text, copyBtn); actions.appendChild(copyBtn);
+  if(who==='ai'){
+    const pdfBtn=document.createElement('button'); pdfBtn.textContent='📄 PDF'; pdfBtn.onclick=()=>downloadDoc('pdf'); actions.appendChild(pdfBtn);
+    const wordBtn=document.createElement('button'); wordBtn.textContent='📝 Word'; wordBtn.onclick=()=>downloadDoc('docx'); actions.appendChild(wordBtn);
   }
-  document.getElementById('messages').appendChild(d);
-  document.getElementById('messages').scrollTop = document.getElementById('messages').scrollHeight;
-  return d;
+  d.appendChild(actions); document.getElementById('chat').appendChild(d); window.scrollTo(0, document.body.scrollHeight); return d;
 }
-function addImageMsg(file){
-  const d=document.createElement('div'); d.className='msg me'; d.textContent=`📷 ${file.name}`;
-  const img=document.createElement('img'); img.src=URL.createObjectURL(file); d.appendChild(img);
-  document.getElementById('messages').appendChild(d);
-  document.getElementById('messages').scrollTop = document.getElementById('messages').scrollHeight;
+function addFeedbackButtons(){
+  const div=document.createElement('div'); div.id='feedbackrow'; div.style.margin='4px 0 12px 0';
+  div.innerHTML='<button onclick="sendFeedback(\'good\',this)">👍 Good</button><button onclick="sendFeedback(\'bad\',this)">👎 Bad</button>';
+  document.getElementById('chat').appendChild(div);
 }
-async function sendFeedback(type, activeBtn, otherBtn){
-  activeBtn.classList.add('active'); otherBtn.classList.remove('active');
-  activeBtn.textContent = type==='good' ? '👍 Thanks!' : '👎 Noted, will improve';
-  try{ await fetch('/api/feedback', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({phone: currentPhone, question: lastQuestion, answer: lastAnswer, feedback: type})}); }catch(e){}
-}
-function updatePlanBar(data){ if(data && data.plan){ document.getElementById('planBar').innerText = `You're on ${data.plan}`; } }
-async function sendToAnorld(text){
-  lastQuestion = text;
-  addMsg(text, true);
+function sendFeedback(fb, btn){ fetch('/api/feedback',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:phone,question:lastQ,answer:lastA,feedback:fb})}); btn.parentElement.innerHTML='✅ Thanks! Your feedback helps Anorld learn.'; }
+function downloadDoc(kind){ fetch('/api/download-'+kind,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:lastA,title:lastQ||'Anorld Document'})}).then(r=>r.blob()).then(b=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='Anorld-Document.'+kind; a.click(); }); }
+async function sendChat(){
+  const inp=document.getElementById('msgInput'); const text=inp.value.trim(); if(!text) return;
+  if(text.toLowerCase()==='delete me'){ if(!confirm('Delete ALL your chats? This cannot be undone.')){ inp.value=''; return; } }
+  addMsg(text,'me'); lastQ=text; inp.value='';
+  const wake=document.getElementById('wake'); wake.style.display='block'; wake.textContent='⏳ Anorld is thinking... (if first time today, Render is waking up, wait 20-30 secs)';
   try{
-    const res = await fetch('/api/chat', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({message:text, phone: currentPhone})});
-    const data = await res.json();
-    lastAnswer = data.reply || 'No reply';
-    addMsg(lastAnswer, false, true);
-    updatePlanBar(data);
-  }catch(e){ addMsg('Eish, connection error. Try again.', false); }
+    const controller=new AbortController(); const timeout=setTimeout(()=>controller.abort(), 90000);
+    const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:text,phone:phone}),signal:controller.signal});
+    clearTimeout(timeout); wake.style.display='none';
+    const d=await r.json(); lastA=d.reply||d.error||'No reply'; addMsg(lastA,'ai');
+    if(d.left!==undefined) document.getElementById('left').textContent=`Questions left today: ${d.left} / 10 • Your ID: ${phone.slice(0,12)}**** • Type DELETE ME to delete your data`;
+    if(text.toLowerCase()!=='delete me') addFeedbackButtons();
+  }catch(e){ wake.style.display='none'; addMsg('Eish, connection timed out (Render was sleeping). Tap ➤ again - second try is always fast, your question was NOT used up.','ai'); }
 }
-document.getElementById('guestBtn').onclick = () => { let gid = localStorage.getItem('anorld_guest_id'); if(!gid){ gid = "web-guest-" + Math.random().toString(36).slice(2,8); localStorage.setItem('anorld_guest_id', gid); } currentPhone = gid; showChat(); addMsg("Sawubona! You're on ZERO as Guest - 10 TOTAL questions / day (Text + 1 Voice trial + 1 Upload trial). Type MENU for PRO plans.", false); };
-document.getElementById('sendBtn').onclick = async () => { const phone = document.getElementById('phone').value.trim(); if(!phone.startsWith('+')){ alert('Start with +27 e.g +27765151465'); return; } document.getElementById('loginMsg').innerText = 'Sending SMS... please wait'; try{ confirmationResult = await signInWithPhoneNumber(auth, phone, recaptchaVerifier); document.getElementById('codeBox').style.display='block'; document.getElementById('loginMsg').innerText='SMS sent! Check your phone.'; }catch(e){ document.getElementById('loginMsg').innerText = e.message; } };
-document.getElementById('verifyBtn').onclick = async () => { const code = document.getElementById('code').value.trim(); try{ const user = await confirmationResult.confirm(code); currentPhone = user.user.phoneNumber; showChat(); addMsg("Welcome! You're verified: " + currentPhone, false); }catch(e){ alert('Wrong code: '+e.message); } };
-document.getElementById('msgInput').addEventListener('keydown', (e)=>{ if(e.key==='Enter'){ const txt=e.target.value.trim(); if(!txt) return; e.target.value=''; sendToAnorld(txt); } });
-document.getElementById('sendMsgBtn').onclick = () => { const inp=document.getElementById('msgInput'); const txt=inp.value.trim(); if(!txt) return; inp.value=''; sendToAnorld(txt); };
-document.getElementById('uploadBtn').onclick = () => { document.getElementById('fileInput').click(); };
-async function handleFile(file){
-  if(!file) return;
-  if(file.type.startsWith('image/')){ addImageMsg(file); }
-  else { addMsg(`📎 ${file.name} (${(file.size/1024).toFixed(0)} KB)`, true); }
-  let prompt = prompt(`What do you want me to do with ${file.name}?\n\nType one:\n1 = Summarize\n2 = Explain like I'm 5\n3 = Translate to Zulu / Sotho\n4 = Check grammar / Fix CV\n5 = Answer questions about it\n\nOr type your own instruction:`, "Summarize this file for me, explain in simple SA English");
-  if(prompt === null){ addMsg("Okay, cancelled. Upload again when you're ready.", false); return; }
-  if(prompt.trim() === "1") prompt = "Summarize this file for me, explain in simple SA English";
-  if(prompt.trim() === "2") prompt = "Explain this file like I'm 5 years old, simple SA English, with examples";
-  if(prompt.trim() === "3") prompt = "Translate this file to Zulu / Sotho / simple SA English, keep meaning";
-  if(prompt.trim() === "4") prompt = "Check this file for grammar, spelling, and improve it for a job / school - show me the fixed version";
-  if(prompt.trim() === "5") prompt = "I will ask questions about this file. First give me a short summary, then wait for my questions";
-  if(!prompt.trim()) prompt = "Summarize this file for me, explain in simple SA English";
-  addMsg(`📎 ${prompt}`, true);
-  addMsg("📎 Reading your file... 10 seconds...", false);
-  lastQuestion = `File: ${file.name} - ${prompt}`;
-  const fd = new FormData(); fd.append("file", file); fd.append("phone", currentPhone); fd.append("prompt", prompt);
-  try{
-    const res = await fetch('/api/upload', {method:'POST', body: fd});
-    const data = await res.json();
-    if(data.reply){ lastAnswer = data.reply; addMsg(data.reply, false, true); updatePlanBar(data); }
-    else { addMsg(data.error || "Eish, I couldn't read that file. Try PDF or photo.", false); }
-  }catch(err){ addMsg("Eish, upload failed. Check connection and try again.", false); }
+function handleFile(input){
+  const f=input.files[0]; if(!f) return;
+  if(f.size===0){ addMsg('⚠️ That file is 0 KB - EMPTY. Re-save it as PDF/DOCX and upload again.','ai'); input.value=''; return; }
+  if(f.size>10*1024*1024){ addMsg(`⚠️ File is ${(f.size/1024/1024).toFixed(1)} MB - too big. Max 10 MB.`,'ai'); input.value=''; return; }
+  pendingFile=f; pendingFileName=f.name; addMsg(`📎 ${f.name} (${(f.size/1024).toFixed(0)} KB) uploaded.\nWhat should I do with it?`,'me',true);
+  const div=document.createElement('div'); div.id='uploadBtns'; div.style.display='flex';
+  div.innerHTML=`<button onclick="doUpload('Summarize this file for me, explain in simple SA English')">📝 Summarize</button><button onclick="doUpload('Explain this file like I am 10 years old, simple SA English')">👶 Explain Like 10</button><button onclick="doUpload('Translate this file to simple English')">🌍 Translate</button><button onclick="doUpload('Check this file for mistakes, grammar, and missing info.')">✅ Check Mistakes</button><button onclick="doUpload('Answer questions about this file.')">❓ Answer Questions</button>`;
+  document.getElementById('chat').appendChild(div); window.scrollTo(0, document.body.scrollHeight); input.value='';
 }
-document.getElementById('fileInput').onchange = (e) => { handleFile(e.target.files[0]); e.target.value=""; };
-document.getElementById('voiceBtn').onclick = async () => {
-  if(mediaRecorder && mediaRecorder.state === "recording"){ mediaRecorder.stop(); document.getElementById('voiceBtn').innerText = "🎤"; return; }
-  try{
-    const stream = await navigator.mediaDevices.getUserMedia({audio:true});
-    let mime = "audio/webm";
-    if(MediaRecorder.isTypeSupported("audio/webm;codecs=opus")) mime = "audio/webm;codecs=opus";
-    mediaRecorder = new MediaRecorder(stream, {mimeType: mime});
-    audioChunks = [];
-    mediaRecorder.ondataavailable = (ev) => { if(ev.data.size>0) audioChunks.push(ev.data); };
-    mediaRecorder.onstop = async () => {
-      stream.getTracks().forEach(t=>t.stop());
-      if(audioChunks.length===0){ addMsg("Eish, no sound recorded. Hold phone close and try again.", false); return; }
-      const blob = new Blob(audioChunks, {type: mime});
-      if(blob.size < 1000){ addMsg("Eish, voice too short. Hold 🎤, speak 3+ seconds, then tap ⏹️.", false); return; }
-      addMsg("🎤 Voice note sent... listening...", true);
-      const fd = new FormData(); fd.append("audio", blob, "voice.webm"); fd.append("phone", currentPhone);
-      try{
-        const res = await fetch('/api/voice', {method:'POST', body: fd});
-        const data = await res.json();
-        if(data.reply){ lastQuestion = data.transcript || "Voice note"; lastAnswer = data.reply; addMsg(`🎤 You said: "${data.transcript || ""}"\n\n${data.reply}`, false, true); updatePlanBar(data); }
-        else { addMsg(data.error || "I couldn't hear that clearly. Speak louder + closer.", false); }
-      }catch(err){ addMsg("Eish, voice failed. Check connection.", false); }
-    };
-    mediaRecorder.start(250);
-    document.getElementById('voiceBtn').innerText = "⏹️";
-    addMsg("🎤 Recording... Speak now, tap ⏹️ to stop.", false);
-  }catch(err){ addMsg("Eish, mic blocked. Allow mic in browser settings - tap lock icon in address bar.", false); }
+async function doUpload(promptText){
+  if(!pendingFile) return; addMsg('⏳ Reading '+pendingFileName+'...','ai');
+  const fd=new FormData(); fd.append('file', pendingFile); fd.append('prompt', promptText); fd.append('phone', phone); lastQ=`[File: ${pendingFileName}] ${promptText}`;
+  try{ const r=await fetch('/api/upload',{method:'POST',body:fd}); const d=await r.json(); if(d.error){ addMsg('⚠️ '+d.error,'ai'); return; } lastA=d.reply; addMsg(lastA,'ai'); if(d.left!==undefined) document.getElementById('left').textContent=`Questions left today: ${d.left} / 10 • Your ID: ${phone.slice(0,12)}****`; addFeedbackButtons(); }catch(e){ addMsg('Eish, upload failed. Try a smaller PDF (<5 MB).','ai'); }
+  pendingFile=null; const b=document.getElementById('uploadBtns'); if(b) b.remove();
+}
+async function toggleVoice(){
+  const btn=document.getElementById('voiceBtn');
+  if(!isRecording){ try{ const stream=await navigator.mediaDevices.getUserMedia({audio:true}); mediaRecorder=new MediaRecorder(stream); audioChunks=[]; mediaRecorder.ondataavailable=e=>{ if(e.data.size>0) audioChunks.push(e.data); }; mediaRecorder.onstop=sendVoice; mediaRecorder.start(); isRecording=true; btn.textContent='⏹️'; btn.style.background='#dc2626'; addMsg('🎤 Recording... speak now, tap ⏹️ to stop.','ai'); }catch(e){ addMsg('⚠️ Microphone blocked. Allow microphone, or TYPE your question.','ai'); } } else { mediaRecorder.stop(); isRecording=false; btn.textContent='🎤'; btn.style.background='#1e1b4b'; }
+}
+async function sendVoice(){
+  const blob=new Blob(audioChunks,{type:'audio/webm'}); if(blob.size<1000){ addMsg('⚠️ Voice too short. Hold 🎤, speak 3+ seconds loud.','ai'); return; } addMsg('⏳ Hearing your voice...','ai');
+  const fd=new FormData(); fd.append('audio', blob, 'voice.webm'); fd.append('phone', phone);
+  try{ const r=await fetch('/api/voice',{method:'POST',body:fd}); const d=await r.json(); if(d.error){ addMsg('⚠️ '+d.error,'ai'); return; } lastQ='[Voice] '+(d.transcript||''); lastA=d.reply; addMsg('🗣️ You said: '+(d.transcript||''),'me'); addMsg(lastA,'ai'); if(d.left!==undefined) document.getElementById('left').textContent=`Questions left today: ${d.left} / 10 • Your ID: ${phone.slice(0,12)}****`; addFeedbackButtons(); }catch(e){ addMsg('Eish, voice failed. Type your question.','ai'); }
+}
+window.onload=()=>{
+  if(isLoggedIn){ hideLogin(); addMsg('Sawubona! 👋 Welcome back - you are still logged in.\n\nAsk me anything, upload a file (📎), or tap 🎤 to talk.\n\n📋 NEW: Every message now has a Copy button + top button Copy Whole Chat.','ai'); }
+  else { showLogin(); }
+  fetch('/ping').catch(()=>{});
 };
-const msgInputEl = document.getElementById('msgInput');
-msgInputEl.addEventListener('focus', () => { setTimeout(()=>{ document.getElementById('messages').scrollTop = document.getElementById('messages').scrollHeight; }, 300); });
-if(window.visualViewport){ window.visualViewport.addEventListener('resize', () => { document.body.style.height = window.visualViewport.height + 'px'; }); }
 </script>
-</body>
-  </html>
+</body></html>
