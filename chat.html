@@ -179,7 +179,7 @@ async function sendChat(){
     const d=await r.json(); lastA=d.reply||d.error||'No reply'; addMsg(lastA,'ai');
     if(d.left!==undefined) document.getElementById('left').textContent=`Questions left today: ${d.left} / 10 • Your ID: ${phone.slice(0,12)}**** • Type DELETE ME to delete your data`;
     if(text.toLowerCase()!=='delete me') addFeedbackButtons();
-  }catch(e){ wake.style.display='none'; addMsg('Eish, connection timed out (Render was sleeping). Tap ➤ again - second try is always fast, your question was NOT used up.','ai'); }
+  }catch(e){ wake.style.display='none'; addMsg('Eish, connection timed out. Tap ➤ again - second try is always fast, your question was NOT used up.','ai'); }
 }
 function handleFile(input){
   const f=input.files[0]; if(!f) return;
