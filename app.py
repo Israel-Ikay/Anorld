@@ -144,7 +144,7 @@ def api_chat():
         if low in ["pro", "buy pro", "upgrade", "upgrade to pro", "get pro", "pro r25", "business", "buy business", "upgrade to business", "business r50", "pay", "buy"]:
             reply = """⚠️ ANORLD PRO / BUSINESS - Currently Under Maintenance
 Eish, thanks for wanting to upgrade! 🙏
-PRO R25 and BUSINESS R50 payments are currently under maintenance while we connect our new secure payment system (iKhokha).
+PRO R25 and BUSINESS R50 payments are currently under maintenance while we connect our new secure payment system.
 You are still on ZERO - FREE for now:
 ✅ 10 free questions per day
 ✅ 1 free voice + 1 free upload per day
