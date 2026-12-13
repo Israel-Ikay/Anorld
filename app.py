@@ -145,9 +145,11 @@ def api_chat():
             reply = """⚠️ ANORLD PRO / BUSINESS - Currently Under Maintenance
 Eish, thanks for wanting to upgrade! 🙏
 PRO R25 and BUSINESS R50 payments are currently under maintenance while we connect our new secure payment system.
+
 You are still on ZERO - FREE for now:
 ✅ 10 free questions per day
 ✅ 1 free voice + 1 free upload per day
+
 We will announce here as soon as PRO is back online. No need to pay anyone on WhatsApp - please don't send money to anyone claiming to be Anorld.
 Type MENU to go back, or just ask your question right here.
 © Anorld AI • A product of PageIT CBC"""; log_chat(phone, message, reply, kind="pro"); return jsonify({"reply": reply, "plan": "ZERO", "left": get_left(phone, "ZERO")})
