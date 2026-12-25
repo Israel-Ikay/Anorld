@@ -17,10 +17,10 @@ def make_client(api_key, base_url=None):
         return None
     try:
         if base_url:
-            return OpenAI(api_key=api_key, base_url=base_url)
-        return OpenAI(api_key=api_key)
+            return OpenAI(api_key=api_key, base_url=base_url, timeout=15.0, max_retries=0)
+        return OpenAI(api_key=api_key, timeout=15.0, max_retries=0)
     except Exception as e:
-        print("CLIENT ERROR:", e)
+        print("CLIENT ERROR:", e, flush=True)
         return None
 
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
@@ -34,7 +34,7 @@ gemini_client = make_client(GEMINI_API_KEY, base_url="https://generativelanguage
 groq_client = make_client(GROQ_API_KEY, base_url="https://api.groq.com/openai/v1")
 openai_client = make_client(OPENAI_API_KEY)
 
-print("AI Providers - Gemini: " + ("ON" if gemini_client else "OFF") + " (" + GEMINI_MODEL + ") | Groq: " + ("ON" if groq_client else "OFF") + " (" + GROQ_MODEL + ") | OpenAI: " + ("ON" if openai_client else "OFF") + " (" + OPENAI_MODEL + ")")
+print("AI Providers - Groq: " + ("ON" if groq_client else "OFF") + " (" + GROQ_MODEL + ") | OpenAI: " + ("ON" if openai_client else "OFF") + " (" + OPENAI_MODEL + ") | Gemini: " + ("ON" if gemini_client else "OFF") + " (" + GEMINI_MODEL + ")", flush=True)
 
 app = Flask(__name__)
 CORS(app)
@@ -87,8 +87,6 @@ def mask_phone(phone):
     return "+27 **** ****"
 
 def get_left(phone_hash, plan=None):
-    # plan is optional, for old pricing.py compatibility. Ignored for ZERO daily check.
-    # If caller passed a raw phone instead of a hash, hash it first.
     if phone_hash and (str(phone_hash).startswith("+") or len(str(phone_hash)) > 16):
         phone_hash = hash_phone(phone_hash)
     conn = get_db()
@@ -133,9 +131,10 @@ def get_my_data(phone_hash):
     return chats
 
 def try_one_provider(client, model, messages, provider_name):
-    resp = client.chat.completions.create(model=model, messages=messages, temperature=0.6, max_tokens=900)
+    print("AI TRY " + provider_name + " (" + model + ")", flush=True)
+    resp = client.chat.completions.create(model=model, messages=messages, temperature=0.6, max_tokens=700, timeout=15.0)
     text = resp.choices[0].message.content.strip()
-    print("AI OK via " + provider_name + " (" + model + ")")
+    print("AI OK via " + provider_name + " (" + model + ")", flush=True)
     return text
 
 def ask_ai(user_message, history_text=""):
@@ -143,15 +142,15 @@ def ask_ai(user_message, history_text=""):
     if history_text:
         messages.append({"role": "user", "content": "Previous conversation for context:\n" + history_text})
     messages.append({"role": "user", "content": user_message})
-    providers = [(gemini_client, GEMINI_MODEL, "Gemini"), (groq_client, GROQ_MODEL, "Groq"), (openai_client, OPENAI_MODEL, "OpenAI")]
+    providers = [(groq_client, GROQ_MODEL, "Groq"), (openai_client, OPENAI_MODEL, "OpenAI"), (gemini_client, GEMINI_MODEL, "Gemini")]
     for client, model, name in providers:
         if not client:
-            print("AI SKIP " + name + " - no API key")
+            print("AI SKIP " + name + " - no API key", flush=True)
             continue
         try:
             return try_one_provider(client, model, messages, name)
         except Exception as e:
-            print("AI FAIL " + name + " (" + model + "): " + str(e) + " - trying next provider...")
+            print("AI FAIL " + name + " (" + model + "): " + str(e) + " - trying next provider...", flush=True)
             continue
     return "Connection timed out. Please tap send again - your question was not used up.\n\nIf the problem continues, please try again in a few minutes."
 
@@ -164,21 +163,21 @@ def get_response(user_message, history_text=""):
 def transcribe_voice(audio_file, filename="voice.webm"):
     if groq_client:
         try:
-            result = groq_client.audio.transcriptions.create(model="whisper-large-v3", file=(filename, audio_file.read()))
+            result = groq_client.audio.transcriptions.create(model="whisper-large-v3", file=(filename, audio_file.read()), timeout=30.0)
             audio_file.seek(0)
             return result.text.strip()
         except Exception as e:
-            print("VOICE FAIL Groq: " + str(e))
+            print("VOICE FAIL Groq: " + str(e), flush=True)
             try:
                 audio_file.seek(0)
             except Exception:
                 pass
     if openai_client:
         try:
-            result = openai_client.audio.transcriptions.create(model="whisper-1", file=(filename, audio_file.read()))
+            result = openai_client.audio.transcriptions.create(model="whisper-1", file=(filename, audio_file.read()), timeout=30.0)
             return result.text.strip()
         except Exception as e:
-            print("VOICE FAIL OpenAI: " + str(e))
+            print("VOICE FAIL OpenAI: " + str(e), flush=True)
     return ""
 
 def fallback_history(phone_hash, limit=6):
@@ -257,7 +256,7 @@ def feedback():
         conn.commit()
         conn.close()
     except Exception as e:
-        print("FEEDBACK ERROR:", e)
+        print("FEEDBACK ERROR:", e, flush=True)
     return jsonify({"status": "ok"})
 
 @app.route("/api/upload", methods=["POST"])
@@ -298,7 +297,7 @@ def upload():
         else:
             return jsonify({"error": "This file type is not supported. Please upload PDF, DOCX, TXT, CSV, PPTX or an image."})
     except Exception as e:
-        print("UPLOAD ERROR:", e)
+        print("UPLOAD ERROR:", e, flush=True)
         return jsonify({"error": "Could not read this file. Please re-save it as PDF/DOCX and try again."})
     if not text.strip():
         return jsonify({"error": "This file appears to be empty or scanned as an image. Please re-save it as a clear PDF/DOCX and try again."})
@@ -347,7 +346,7 @@ def download_pdf():
         buf.seek(0)
         return send_file(buf, as_attachment=True, download_name="Anorld-Document.pdf", mimetype="application/pdf")
     except Exception as e:
-        print("PDF ERROR:", e)
+        print("PDF ERROR:", e, flush=True)
         return jsonify({"error": "PDF download failed."}), 500
 
 @app.route("/api/download-docx", methods=["POST"])
@@ -368,7 +367,7 @@ def download_docx():
         buf.seek(0)
         return send_file(buf, as_attachment=True, download_name="Anorld-Document.docx", mimetype="application/vnd.openxmlformats-officedocument.wordprocessingml.document")
     except Exception as e:
-        print("DOCX ERROR:", e)
+        print("DOCX ERROR:", e, flush=True)
         return jsonify({"error": "Word download failed."}), 500
 
 if __name__ == "__main__":
