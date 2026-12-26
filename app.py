@@ -15,7 +15,7 @@ def logo(): return send_from_directory('.', 'anorld-logo.png')
 def ping(): return jsonify({"status": "awake", "time": datetime.now().isoformat(), "app": "Anorld AI - A product of PageIT CBC"})
 
 try:
-    from brain import get_reply, get_left, use_one, fallback_history
+    from brain import get_reply, get_left, use_one, fallback_history, save_chat
     from brain import hash_phone as brain_hash
     from pricing import MENU_TEXT, get_usage_text, check_can_ask
     print("brain + pricing loaded", flush=True)
@@ -25,6 +25,7 @@ except Exception as e:
     def get_left(phone, plan=None): return 10
     def use_one(phone_hash): pass
     def fallback_history(phone_hash, limit=6): return ""
+    def save_chat(phone_hash, role, content): pass
     def brain_hash(phone): return "guest"
     def get_usage_text(user): return "You are on ZERO - FREE."
     def check_can_ask(user): return True, ""
@@ -145,6 +146,12 @@ def download_docx():
         return send_file(make_docx_bytes(title, text), mimetype='application/vnd.openxmlformats-officedocument.wordprocessingml.document', as_attachment=True, download_name='Anorld-Document.docx')
     except Exception as e: return jsonify({"error": str(e)}), 500
 
+@app.route('/api/usage', methods=['POST'])
+def api_usage():
+    data = request.get_json() or {}
+    phone = data.get('phone', 'web-guest')
+    return jsonify({"plan": "ZERO", "left": get_left(phone, "ZERO")})
+
 @app.route('/api/chat', methods=['POST'])
 def api_chat():
     try:
@@ -171,6 +178,9 @@ def api_chat():
         can, msg = check_can_ask(user)
         if not can: return jsonify({"reply": msg, "plan": "ZERO", "left": 0})
         reply = get_reply(message, fallback_history(brain_hash(phone)))
+        if "Connection timed out" not in reply:
+            save_chat(brain_hash(phone), "user", message)
+            save_chat(brain_hash(phone), "assistant", reply)
         log_chat(phone, message, reply, kind="chat")
         left = consume_one(phone) if "Connection timed out" not in reply else get_left(phone, "ZERO")
         return jsonify({"reply": reply, "plan": "ZERO", "left": left})
@@ -208,7 +218,7 @@ def api_upload():
                     for shape in slide.shapes:
                         if hasattr(shape, "text"): texts.append(shape.text)
                 content = "\n".join(texts)[:12000]
-            except Exception as e: content = "[PPTX " + filename + " - could not read fully. Please send as PDF.]"
+            except Exception: content = "[PPTX " + filename + " - could not read fully. Please send as PDF.]"
         elif low.endswith(('.jpg', '.jpeg', '.png', '.webp')):
             gem_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
             if gem_key:
@@ -217,6 +227,8 @@ def api_upload():
                     url = "https://generativelanguage.googleapis.com/v1beta/models/" + GEMINI_MODEL + ":generateContent?key=" + gem_key
                     payload = {"contents": [{"parts": [{"text": "Describe this photo in detail and answer: " + prompt + ". Explain in simple SA English."}, {"inline_data": {"mime_type": mime, "data": b64}}]}]}
                     r = requests.post(url, json=payload, timeout=30); desc = r.json()["candidates"][0]["content"]["parts"][0]["text"]
+                    save_chat(brain_hash(phone), "user", "[Photo: " + filename + "] " + prompt)
+                    save_chat(brain_hash(phone), "assistant", desc)
                     log_chat(phone, "[Photo: " + filename + "] " + prompt, desc, kind="upload-photo")
                     return jsonify({"reply": desc, "plan": "ZERO", "left": consume_one(phone)})
                 except Exception as e: print("Gemini vision error:", e, flush=True)
@@ -229,6 +241,9 @@ def api_upload():
             except: content = "[File: " + filename + "]"
         full_prompt = prompt + "\n\nFILE CONTENT:\n" + content[:10000]
         reply = get_reply(full_prompt, fallback_history(brain_hash(phone)))
+        if "Connection timed out" not in reply:
+            save_chat(brain_hash(phone), "user", "[File: " + filename + "] " + prompt)
+            save_chat(brain_hash(phone), "assistant", reply)
         log_chat(phone, "[File: " + filename + "] " + prompt, reply, kind="upload")
         left = consume_one(phone) if "Connection timed out" not in reply else get_left(phone, "ZERO")
         return jsonify({"reply": reply, "plan": "ZERO", "left": left})
@@ -253,6 +268,9 @@ def api_voice():
             transcript, err = transcribe_with_openai(tmp)
         if not transcript: return jsonify({"error": "I could not hear that clearly. Speak louder, closer to the phone, and try again."}), 400
         reply = get_reply(transcript, fallback_history(brain_hash(phone)))
+        if "Connection timed out" not in reply:
+            save_chat(brain_hash(phone), "user", "[Voice] " + transcript)
+            save_chat(brain_hash(phone), "assistant", reply)
         log_chat(phone, "[Voice] " + transcript, reply, kind="voice")
         left = consume_one(phone) if "Connection timed out" not in reply else get_left(phone, "ZERO")
         return jsonify({"reply": reply, "transcript": transcript, "plan": "ZERO", "left": left})
