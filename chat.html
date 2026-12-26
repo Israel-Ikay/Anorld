@@ -41,7 +41,7 @@ header{background:var(--grad);padding:12px 14px;position:sticky;top:0;z-index:30
 #prompts button{background:#fff;color:#0E7CC4;border:2px solid #0E7CC4;border-radius:20px;padding:9px 13px;font-weight:bold;cursor:pointer;font-size:13px}
 #prompts button:active{background:#0E7CC4;color:#fff}
 #left{font-size:12px;text-align:center;color:#0E7CC4;padding:8px}
-#chat{padding:12px;max-width:700px;margin:auto}
+#chat{padding:12px 12px 135px;max-width:700px;margin:auto}
 .msg{padding:12px 14px;border-radius:18px;margin-bottom:8px;word-break:break-word;line-height:1.5;overflow-wrap:anywhere}
 .msg.me{background:var(--grad);color:#fff;margin-left:20%;border-bottom-right-radius:6px}
 .msg.ai{background:#fff;color:#12384f;margin-right:10%;border:2px solid #BFE3F7;border-bottom-left-radius:6px}
@@ -55,14 +55,15 @@ header{background:var(--grad);padding:12px 14px;position:sticky;top:0;z-index:30
 #chatTools{max-width:700px;margin:6px auto 0;padding:0 12px;display:flex;justify-content:flex-end}
 #chatTools button{width:40px;height:40px;border:1px solid #D7EAF6;background:#fff;border-radius:50%;cursor:pointer;color:#0E7CC4;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.08)}
 #chatTools button svg{width:20px;height:20px}
-#inputbar{position:fixed;bottom:0;left:0;right:0;background:#fff;padding:10px;padding-bottom:calc(10px + env(safe-area-inset-bottom));display:flex;gap:6px;align-items:center;border-top:2px solid #BFE3F7;width:100%}
+#bottombar{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:2px solid #BFE3F7;z-index:40;padding-bottom:env(safe-area-inset-bottom)}
+#inputbar{background:#fff;padding:10px 10px 4px;display:flex;gap:6px;align-items:center;width:100%;max-width:700px;margin:auto}
 #inputbar input{flex:1;min-width:0;padding:12px;border-radius:20px;border:2px solid #0E7CC4;outline:none;font-size:15px;color:#12384f}
 #inputbar button{flex:0 0 44px;width:44px;height:44px;border:none;border-radius:50%;background:var(--grad);color:#fff;cursor:pointer;font-size:18px;display:flex;align-items:center;justify-content:center}
 #inputbar button svg{width:21px;height:21px}
 #uploadBtns{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px}
 #uploadBtns button{padding:9px 11px;border-radius:20px;border:2px solid #0E7CC4;background:#fff;color:#0E7CC4;font-size:12px;cursor:pointer;font-weight:bold}
-#footer{text-align:center;font-size:11px;color:#0E7CC4;padding:8px 12px 110px;line-height:1.6}
-#footer a{color:#0E7CC4;font-weight:bold}
+#footer{text-align:center;font-size:10.5px;color:#0E7CC4;padding:3px 10px 8px;line-height:1.5}
+#footer a{color:#0E7CC4;font-weight:bold;text-decoration:none}
 #wake{position:fixed;top:0;left:0;right:0;background:#0E7CC4;color:#fff;text-align:center;padding:8px;font-size:13px;z-index:99;display:none}
 </style></head>
 <body>
@@ -80,7 +81,7 @@ header{background:var(--grad);padding:12px 14px;position:sticky;top:0;z-index:30
 <div id="overlay" onclick="toggleDrawer(false)"></div>
 <aside id="drawer">
 <div class="logo-circle"><img src="anorld-logo.png" alt="A" onerror="this.style.display='none';document.getElementById('logoA3').style.display='block'"><span id="logoA3" style="display:none">A</span></div>
-<h2>ANORLD AI</h2><p>Knows The World, Lives In South Africa<br>A product of PageIT CBC</p>
+<h2>ANORLD AI</h2><p>Knows The World, Lives In South Africa<br>A product of PageIT CBC<br>Developed in North West, South Africa</p>
 <span class="plan-badge" id="planBadge">FREE PLAN</span>
 <p id="drawerUser">Guest</p><p id="drawerLeft">Questions left today: 10 / 10</p>
 <button onclick="quickSend('MENU')">View Plans</button>
@@ -103,13 +104,15 @@ header{background:var(--grad);padding:12px 14px;position:sticky;top:0;z-index:30
 <div id="left">Loading...</div>
 <div id="chatTools"><button onclick="clearChatView()" title="Clear chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15M10 11v6M14 11v6"/></svg></button></div>
 <div id="chat"></div>
-<div id="footer">© 2026 Anorld AI • A product of PageIT CBC<br>Knows The World, Lives In South Africa • Developed in North West, South Africa<br><a href="#" onclick="quickSend('MY DATA');return false;">Privacy</a> • <a href="#" onclick="quickSend('DELETE ME');return false;">Delete My Data</a> • <a href="#" onclick="quickSend('MENU');return false;">Plans</a></div>
+<div id="bottombar">
 <div id="inputbar">
 <button onclick="document.getElementById('fileInput').click()" aria-label="Attach file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.5l-8.5 8.5a5.5 5.5 0 0 1-7.8-7.8L13 5a3.7 3.7 0 0 1 5.2 5.2l-8.2 8.2a1.8 1.8 0 0 1-2.6-2.6L14 9"/></svg></button>
 <input id="fileInput" type="file" accept=".pdf,.docx,.doc,.pptx,.txt,.csv,.jpg,.jpeg,.png,.webp" style="display:none" onchange="handleFile(this)">
 <input id="msgInput" placeholder="Ask Anorld anything..." onkeydown="if(event.key==='Enter') sendChat()">
 <button id="voiceBtn" onclick="toggleVoice()" aria-label="Voice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 19v3"/></svg></button>
 <button onclick="sendChat()" aria-label="Send"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 20v-6l8-2-8-2V4l19 8z"/></svg></button>
+</div>
+<div id="footer">© 2026 Anorld AI • A product of PageIT CBC • Knows The World, Lives In South Africa<br><a href="#" onclick="quickSend('MY DATA');return false;">Privacy</a> • <a href="#" onclick="quickSend('DELETE ME');return false;">Delete My Data</a> • <a href="#" onclick="quickSend('MENU');return false;">Plans</a></div>
 </div>
 <script>
 let phone=sessionStorage.getItem('anorld_phone')||sessionStorage.getItem('anorld_guest_id')||'';
