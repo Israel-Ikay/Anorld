@@ -160,10 +160,10 @@ def save_chat(phone_hash, role, content):
         pass
 
 def delete_all_data(phone_hash):
+    # Delete chats/feedback only. Keep usage so DELETE ME cannot farm free questions.
     conn = get_db()
     conn.execute("DELETE FROM chats WHERE phone_hash=?", (phone_hash,))
     conn.execute("DELETE FROM feedback WHERE phone_hash=?", (phone_hash,))
-    conn.execute("DELETE FROM usage WHERE phone_hash=?", (phone_hash,))
     conn.commit()
     conn.close()
 
@@ -263,7 +263,7 @@ def chat():
     low = message.lower().strip()
     if low == "delete me":
         delete_all_data(phone_hash)
-        return jsonify({"reply": "Your data has been deleted.\n\nAll your chats, feedback and usage for this ID have been removed permanently.\n\nThank you for using Anorld AI. You can start a new chat anytime.", "left": DAILY_LIMIT})
+        return jsonify({"reply": "Your chats and feedback have been deleted.\n\nYour daily question count stays for today to prevent abuse, and resets at midnight.\n\nThank you for using Anorld AI. You can start a new chat anytime.", "left": get_left(phone_hash)})
     if low in ["my data", "my data?", "privacy", "what do you store", "what do you store?"]:
         chats = get_my_data(phone_hash)
         reply = "**Your Data**\n\n- Your ID: " + mask_phone(phone) + " (hashed, not your full number)\n- Your chats: " + str(len(chats)) + " recent messages stored\n- Your feedback: stored only if you tap Good / Bad\n\nI do not store your full phone number, ID number, passwords or bank details.\nType **DELETE ME** anytime to delete everything."
