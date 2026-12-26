@@ -12,6 +12,22 @@ try:
 except Exception:
     OpenAI = None
 
+try:
+    from facts import get_facts_text
+    FACTS_TEXT = get_facts_text()
+    print("facts.py loaded", flush=True)
+except Exception as e:
+    print("facts.py not loaded: " + str(e), flush=True)
+    FACTS_TEXT = ""
+
+try:
+    from search import needs_search, search_web
+    print("search.py loaded", flush=True)
+except Exception as e:
+    print("search.py not loaded: " + str(e), flush=True)
+    def needs_search(message): return False
+    def search_web(query, max_results=5): return ""
+
 def make_client(api_key, base_url=None):
     if not OpenAI or not api_key:
         return None
@@ -35,6 +51,7 @@ groq_client = make_client(GROQ_API_KEY, base_url="https://api.groq.com/openai/v1
 openai_client = make_client(OPENAI_API_KEY)
 
 print("AI Providers - Groq: " + ("ON" if groq_client else "OFF") + " (" + GROQ_MODEL + ") | OpenAI: " + ("ON" if openai_client else "OFF") + " (" + OPENAI_MODEL + ") | Gemini: " + ("ON" if gemini_client else "OFF") + " (" + GEMINI_MODEL + ")", flush=True)
+print("Search: " + ("ON Tavily" if os.environ.get("TAVILY_API_KEY") else "OFF - no TAVILY_API_KEY, facts.py fallback"), flush=True)
 
 app = Flask(__name__)
 CORS(app)
@@ -73,6 +90,10 @@ SYSTEM_PROMPT = (
     "If the user asks who a named person from a province, city, party or movement is, treat them as a public figure and answer with what is publicly known. "
     "If you are not sure about a specific detail, say: I do not have confirmed information on that detail, "
     "then give what is publicly known and suggest checking recent news. Do not refuse the whole question.\n\n"
+    "SEARCH RESULTS RULE: If SEARCH RESULTS are provided in the user message, answer current facts ONLY from those results. "
+    "Cite the source name or website in brackets, for example [rustenburg.gov.za] or [Platinum Weekly]. "
+    "If search results conflict or are unclear, say so. Never add a name or date that is not in the search results or verified facts.\n\n"
+    + FACTS_TEXT +
     "PRIVACY: Never ask for full ID numbers, bank PINs, passwords or OTPs. "
     "Never repeat a user full phone number. Only use a masked version: +27 **** ****. "
     "Only refuse PRIVATE data for anyone, including public figures: home address, personal cell number, "
@@ -154,16 +175,24 @@ def get_my_data(phone_hash):
 
 def try_one_provider(client, model, messages, provider_name):
     print("AI TRY " + provider_name + " (" + model + ")", flush=True)
-    resp = client.chat.completions.create(model=model, messages=messages, temperature=0.6, max_tokens=700, timeout=15.0)
+    resp = client.chat.completions.create(model=model, messages=messages, temperature=0.2, max_tokens=700, timeout=15.0)
     text = resp.choices[0].message.content.strip()
     print("AI OK via " + provider_name + " (" + model + ")", flush=True)
     return text
 
 def ask_ai(user_message, history_text=""):
+    final_message = user_message
+    try:
+        if needs_search(user_message):
+            results = search_web(user_message)
+            if results:
+                final_message = results + "\nQuestion: " + user_message
+    except Exception as e:
+        print("Search injection error: " + str(e), flush=True)
     messages = [{"role": "system", "content": SYSTEM_PROMPT}]
     if history_text:
         messages.append({"role": "user", "content": "Previous conversation for context:\n" + history_text})
-    messages.append({"role": "user", "content": user_message})
+    messages.append({"role": "user", "content": final_message})
     providers = [(groq_client, GROQ_MODEL, "Groq"), (openai_client, OPENAI_MODEL, "OpenAI"), (gemini_client, GEMINI_MODEL, "Gemini")]
     for client, model, name in providers:
         if not client:
@@ -221,7 +250,7 @@ def home():
 
 @app.route("/ping")
 def ping():
-    return jsonify({"status": "ok"})
+    return jsonify({"status": "ok", "search": bool(os.environ.get("TAVILY_API_KEY"))})
 
 @app.route("/api/chat", methods=["POST"])
 def chat():
