@@ -30,6 +30,7 @@ header{background:var(--grad);padding:12px 14px;position:sticky;top:0;z-index:30
 #loginCard h2{margin:12px 0 4px;font-size:20px;color:#0E7CC4}
 #loginCard p{font-size:13px;color:#0E7CC4;margin:6px 0 14px;line-height:1.5}
 #loginCard input{width:100%;padding:13px;border-radius:12px;border:2px solid #0E7CC4;outline:none;font-size:15px;margin-bottom:10px;color:#0E7CC4}
+#loginCard input.masked{-webkit-text-security:disc;text-security:disc}
 #loginCard button{width:100%;padding:13px;border:none;border-radius:12px;font-weight:bold;cursor:pointer;font-size:15px;margin-bottom:10px}
 .btn-primary{background:var(--grad);color:#fff}
 .btn-ghost{background:#fff;color:#0E7CC4;border:2px solid #0E7CC4!important}
@@ -67,11 +68,11 @@ header{background:var(--grad);padding:12px 14px;position:sticky;top:0;z-index:30
 <body>
 <div id="loginWall"><div id="loginCard">
 <div class="center-stack"><div class="logo-circle"><img src="anorld-logo.png" alt="A" onerror="this.style.display='none';document.getElementById('logoA2').style.display='block'"><span id="logoA2" style="display:none">A</span></div><h2>ANORLD AI</h2></div>
-<p>Login with Phone to continue</p><div id="loginMsg"></div>
-<input id="phoneInput" type="password" placeholder="Enter phone number" inputmode="tel" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" name="anorld-phone-no-autofill-xyz">
-<div id="maskedPreview"></div>
+<p>Login with Phone to continue<br>Enter SA number starting with 27</p><div id="loginMsg"></div>
+<input id="phoneInput" class="masked" type="text" placeholder="27xxxxxxxxx e.g. 27821234567" inputmode="numeric" pattern="[0-9]*" maxlength="11" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" name="anorld-phone-no-autofill-xyz">
+<div id="maskedPreview">Start with 27, e.g. 27821234567</div>
 <button type="button" class="btn-primary" onclick="sendCode()">Send SMS Code</button>
-<div id="codeBox"><input id="codeInput" type="password" placeholder="Enter 6-digit code" inputmode="numeric" maxlength="6" autocomplete="one-time-code"><button type="button" class="btn-primary" onclick="verifyCode()">Verify and Chat</button><p style="font-size:12px">Demo code for now: <b>123456</b></p></div>
+<div id="codeBox"><input id="codeInput" class="masked" type="text" placeholder="Enter 6-digit code" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off"><button type="button" class="btn-primary" onclick="verifyCode()">Verify and Chat</button><p style="font-size:12px">Demo code for now: <b>123456</b></p></div>
 <button type="button" class="btn-ghost" onclick="continueAsGuest()">Continue as Guest</button>
 <p style="font-size:11px">Your number is hashed and masked. We never show your full number. Type DELETE ME anytime to delete your data.<br>© 2026 Anorld AI • A product of PageIT CBC</p>
 </div></div>
@@ -141,13 +142,40 @@ function saveHistory(){try{localStorage.setItem(HISTORY_KEY,JSON.stringify(chatH
 function loadHistory(){try{chatHistory=JSON.parse(localStorage.getItem(HISTORY_KEY)||'[]')||[];}catch(e){chatHistory=[];}}
 function renderHistory(){document.getElementById('chat').innerHTML='';chatHistory.forEach(m=>renderMsg(m.text,m.who,false));window.scrollTo(0,document.body.scrollHeight);}
 function maskPhone(p){if(!p)return'Guest';if(p.startsWith('guest-'))return'Guest **** ****';const c=p.replace(/[^0-9+]/g,'');return c.length>=3?c.slice(0,3)+' **** ****':'+27 **** ****';}
-function onPhoneInput(){let d=(document.getElementById('phoneInput').value||'').replace(/[^0-9]/g,'');if(!d){realPhone='';document.getElementById('maskedPreview').textContent='';return;}realPhone=d.startsWith('27')?'+'+d:d.startsWith('0')?'+27'+d.slice(1):'+27'+d;document.getElementById('maskedPreview').textContent=realPhone.length>=10?'You entered: '+maskPhone(realPhone)+' ✓':'Typing... number is hidden ✓';}
-function clearLoginBox(){realPhone='';document.getElementById('phoneInput').value='';document.getElementById('maskedPreview').textContent='';document.getElementById('codeInput').value='';document.getElementById('codeBox').style.display='none';document.getElementById('loginMsg').textContent='';}
+function isValidSA(d){return /^27[6-8][0-9]{8}$/.test(d);}
+function onPhoneInput(){
+  const el=document.getElementById('phoneInput');
+  let d=(el.value||'').replace(/[^0-9]/g,'').slice(0,11);
+  if(el.value!==d)el.value=d;
+  const preview=document.getElementById('maskedPreview');
+  if(!d){realPhone='';preview.textContent='Start with 27, e.g. 27821234567';preview.style.color='#0E7CC4';return;}
+  realPhone='+'+d;
+  const ok=isValidSA(d);
+  preview.textContent=ok?'You entered: +27 **** **** ✓':'Invalid SA number: must be 27 + 9 digits ('+d.length+'/11)';
+  preview.style.color=ok?'#0E7CC4':'#dc2626';
+  if(!ok)document.getElementById('codeBox').style.display='none';
+}
+function onCodeInput(){const el=document.getElementById('codeInput');let d=(el.value||'').replace(/[^0-9]/g,'').slice(0,6);if(el.value!==d)el.value=d;}
+function clearLoginBox(){realPhone='';document.getElementById('phoneInput').value='';const p=document.getElementById('maskedPreview');p.textContent='Start with 27, e.g. 27821234567';p.style.color='#0E7CC4';document.getElementById('codeInput').value='';document.getElementById('codeBox').style.display='none';document.getElementById('loginMsg').textContent='';}
 function showLogin(){clearLoginBox();document.getElementById('loginWall').style.display='flex';}
 function hideLogin(){document.getElementById('loginWall').style.display='none';refreshLeft();}
-function sendCode(){let p=realPhone;if(!p){const raw=(document.getElementById('phoneInput').value||'').replace(/[^0-9]/g,'');p=raw.startsWith('27')?'+'+raw:raw.startsWith('0')?'+27'+raw.slice(1):raw?'+27'+raw:'';}if(!p||p.replace(/[^0-9]/g,'').length<10){document.getElementById('loginMsg').textContent='Enter a valid phone number, e.g. 082 123 4567';return;}phone=p;realPhone=p;sessionStorage.setItem('anorld_phone',phone);document.getElementById('loginMsg').textContent='SMS code sent to '+maskPhone(phone)+' (demo: use 123456)';document.getElementById('loginMsg').style.color='#0E7CC4';document.getElementById('codeBox').style.display='block';setTimeout(()=>document.getElementById('codeInput').focus(),100);}
-function verifyCode(){if(document.getElementById('codeInput').value.trim()!=='123456'){document.getElementById('loginMsg').textContent='Wrong code. Demo code is 123456.';return;}sessionStorage.setItem('anorld_logged_in','1');sessionStorage.setItem('anorld_phone',phone);isLoggedIn=true;hideLogin();clearLoginBox();addMsg('Welcome back. You are logged in as '+maskPhone(phone)+'\n\nAsk me anything, upload a file, or tap the microphone to talk.','ai');}
-function continueAsGuest(){if(!phone){phone='guest-'+Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);sessionStorage.setItem('anorld_guest_id',phone);}sessionStorage.setItem('anorld_logged_in','guest');hideLogin();clearLoginBox();addMsg('Hello. I am **Anorld AI** - Knows The World, Lives In South Africa.\n\nYou are continuing as Guest ('+maskPhone(phone)+'). Ask me anything, upload a file, or tap the microphone to talk.\n\nType **MY DATA** to see what I store. Type **DELETE ME** to delete it all.','ai');}
+function sendCode(){
+  onPhoneInput();
+  const d=(document.getElementById('phoneInput').value||'').replace(/[^0-9]/g,'');
+  if(!isValidSA(d)){
+    document.getElementById('loginMsg').textContent='Invalid number. Enter SA number starting with 27, e.g. 27821234567';
+    document.getElementById('loginMsg').style.color='#dc2626';
+    document.getElementById('codeBox').style.display='none';
+    return;
+  }
+  phone='+'+d;realPhone=phone;sessionStorage.setItem('anorld_phone',phone);
+  document.getElementById('loginMsg').textContent='SMS code sent to +27 **** **** (demo: use 123456)';
+  document.getElementById('loginMsg').style.color='#0E7CC4';
+  document.getElementById('codeBox').style.display='block';
+  setTimeout(()=>document.getElementById('codeInput').focus(),100);
+}
+function verifyCode(){onCodeInput();if(document.getElementById('codeInput').value.trim()!=='123456'){document.getElementById('loginMsg').textContent='Wrong code. Demo code is 123456.';document.getElementById('loginMsg').style.color='#dc2626';return;}sessionStorage.setItem('anorld_logged_in','1');sessionStorage.setItem('anorld_phone',phone);isLoggedIn=true;hideLogin();clearLoginBox();addMsg('Welcome back. You are logged in as +27 **** ****\n\nAsk me anything, upload a file, or tap the microphone to talk.','ai');}
+function continueAsGuest(){if(!phone||phone.startsWith('+')){phone='guest-'+Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);sessionStorage.setItem('anorld_guest_id',phone);}sessionStorage.setItem('anorld_logged_in','guest');hideLogin();clearLoginBox();addMsg('Hello. I am **Anorld AI** - Knows The World, Lives In South Africa.\n\nYou are continuing as Guest ('+maskPhone(phone)+'). Ask me anything, upload a file, or tap the microphone to talk.\n\nType **MY DATA** to see what I store. Type **DELETE ME** to delete it all.','ai');}
 function logout(){toggleDrawer(false);sessionStorage.removeItem('anorld_logged_in');sessionStorage.removeItem('anorld_phone');showLogin();}
 function copyText(text,btn){const done=()=>{const old=btn.innerHTML;btn.innerHTML=ICONS.check;setTimeout(()=>btn.innerHTML=old,1200);};if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(done).catch(()=>fallbackCopy(text,done));}else fallbackCopy(text,done);}
 function fallbackCopy(text,done){const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done();}catch(e){alert('Long-press to copy');}ta.remove();}
@@ -221,6 +249,9 @@ window.onload=()=>{
   pi.addEventListener('input',onPhoneInput);
   pi.addEventListener('paste',()=>setTimeout(onPhoneInput,50));
   pi.addEventListener('change',onPhoneInput);
+  const ci=document.getElementById('codeInput');
+  ci.addEventListener('input',onCodeInput);
+  ci.addEventListener('paste',()=>setTimeout(onCodeInput,50));
   clearLoginBox();loadHistory();
   if(isLoggedIn&&phone){hideLogin();renderHistory();if(!chatHistory.length)addMsg('Hello. Welcome back as '+maskPhone(phone)+'.\n\nAsk me anything, upload a file, or tap the microphone to talk.','ai');}
   else{showLogin();if(chatHistory.length)renderHistory();}
