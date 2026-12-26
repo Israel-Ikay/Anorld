@@ -26,8 +26,8 @@ def make_client(api_key, base_url=None):
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
 GROQ_API_KEY = os.environ.get("GROQ_API_KEY")
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY")
-GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-4-hydrogen")
-GROQ_MODEL = os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile")
+GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
+GROQ_MODEL = os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b")
 OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
 
 gemini_client = make_client(GEMINI_API_KEY, base_url="https://generativelanguage.googleapis.com/v1beta/openai/")
@@ -56,6 +56,7 @@ SYSTEM_PROMPT = (
     "Never refuse because of language. Always attempt a helpful answer. "
     "If the user mixes languages, mirror their mix.\n\n"
     "FORMATTING: Short paragraphs. Clear steps. Bullet points where helpful. "
+    "You may use **bold** for headings and key terms. Do not use tables. Do not use # headings. "
     "No unnecessary slang. No unnecessary emojis. Be direct. "
     "If you do not know something, say so clearly and suggest the next step.\n\n"
     "SOUTH AFRICA CONTEXT: You know South African life, schools, work, SASSA, SARS, banks, municipalities, CVs, jobs, and everyday costs. "
@@ -64,6 +65,12 @@ SYSTEM_PROMPT = (
     "PRIVACY: Never ask for full ID numbers, bank PINs, passwords or OTPs. "
     "Never repeat a user full phone number. Only use a masked version: +27 **** ****."
 )
+
+def clean_text(text):
+    text = re.sub(r"\*\*(.+?)\*\*", r"\1", str(text or ""))
+    text = re.sub(r"(?m)^#{1,3}\s+", "", text)
+    text = text.replace("`", "")
+    return text
 
 def get_db():
     conn = sqlite3.connect(DB)
@@ -215,28 +222,28 @@ def chat():
         return jsonify({"reply": "Your data has been deleted.\n\nAll your chats, feedback and usage for this ID have been removed permanently.\n\nThank you for using Anorld AI. You can start a new chat anytime.", "left": DAILY_LIMIT})
     if low in ["my data", "my data?", "privacy", "what do you store", "what do you store?"]:
         chats = get_my_data(phone_hash)
-        reply = "Here is what I store for you:\n\n- Your ID: " + mask_phone(phone) + " (hashed, not your full number)\n- Your chats: " + str(len(chats)) + " recent messages stored\n- Your feedback: stored only if you tap Good / Bad\n\nI do not store your full phone number, ID number, passwords or bank details.\nType DELETE ME anytime to delete everything."
+        reply = "**Your Data**\n\n- Your ID: " + mask_phone(phone) + " (hashed, not your full number)\n- Your chats: " + str(len(chats)) + " recent messages stored\n- Your feedback: stored only if you tap Good / Bad\n\nI do not store your full phone number, ID number, passwords or bank details.\nType **DELETE ME** anytime to delete everything."
         return jsonify({"reply": reply, "left": get_left(phone_hash)})
     if low in ["menu", "plans", "plan", "pricing", "price"]:
         try:
             from pricing import MENU_TEXT
             reply = MENU_TEXT
         except Exception:
-            reply = "ANORLD AI - Plans:\n\nZERO - FREE - 10 questions per day\nPRO - R25/month - 50 questions per month\nBUSINESS - R50/month - 150 questions per month\n\nType BUY PRO to upgrade.\nKnows The World, Lives In South Africa. A product of PageIT CBC."
+            reply = "**ANORLD AI - Plans**\n\n**ZERO - FREE** - 10 questions per day\n**PRO - R25/month** - 50 questions per month\n**BUSINESS - R50/month** - 150 questions per month\n\nType **BUY PRO** to upgrade.\nKnows The World, Lives In South Africa. A product of PageIT CBC."
         return jsonify({"reply": reply, "left": get_left(phone_hash)})
     if low in ["upgrade", "buy pro", "buy business", "pay", "paid plan"]:
-        reply = "Thank you for your interest in upgrading.\n\nPaid plans are coming soon. For now, you are on the FREE plan with 10 questions per day.\n\nYour daily limit resets at midnight."
+        reply = "Thank you for your interest in upgrading.\n\nPaid plans are coming soon. For now, you are on the **FREE** plan with 10 questions per day.\n\nYour daily limit resets at midnight."
         return jsonify({"reply": reply, "left": get_left(phone_hash)})
     if low in ["usage", "my usage", "left", "how many left"]:
         try:
             from pricing import get_usage_text
             reply = get_usage_text({"phone": phone, "plan": "ZERO"})
         except Exception:
-            reply = "Plan: ZERO - FREE.\nYour ID: " + mask_phone(phone) + "\nQuestions left today: " + str(get_left(phone_hash)) + " / 10"
+            reply = "**Plan: ZERO - FREE**\nYour ID: " + mask_phone(phone) + "\nQuestions left today: " + str(get_left(phone_hash)) + " / 10"
         return jsonify({"reply": reply, "left": get_left(phone_hash)})
     left = get_left(phone_hash)
     if left <= 0:
-        return jsonify({"reply": "You have used your 10 free questions for today.\n\nYour limit resets at midnight. Type MENU to upgrade to PRO R25 for 50 questions per month.\n\nType MY DATA to see what I store, or DELETE ME to delete your data.", "left": 0})
+        return jsonify({"reply": "You have used your 10 free questions for today.\n\nYour limit resets at midnight. Type **MENU** to upgrade to PRO R25 for 50 questions per month.", "left": 0})
     history = fallback_history(phone_hash)
     reply = ask_ai(message, history)
     if "Connection timed out" not in reply:
@@ -331,8 +338,8 @@ def voice():
 @app.route("/api/download-pdf", methods=["POST"])
 def download_pdf():
     data = request.get_json(force=True, silent=True) or {}
-    text = data.get("text") or "No content"
-    title = data.get("title") or "Anorld Document"
+    text = clean_text(data.get("text") or "No content")
+    title = clean_text(data.get("title") or "Anorld Document")
     try:
         from fpdf import FPDF
         pdf = FPDF()
@@ -352,8 +359,8 @@ def download_pdf():
 @app.route("/api/download-docx", methods=["POST"])
 def download_docx():
     data = request.get_json(force=True, silent=True) or {}
-    text = data.get("text") or "No content"
-    title = data.get("title") or "Anorld Document"
+    text = clean_text(data.get("text") or "No content")
+    title = clean_text(data.get("title") or "Anorld Document")
     try:
         import docx
         doc = docx.Document()
