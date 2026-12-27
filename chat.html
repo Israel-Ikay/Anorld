@@ -29,23 +29,18 @@ header{background:var(--grad);padding:12px 14px;position:sticky;top:0;z-index:30
 #loginCard .logo-circle{border-color:#0E7CC4}
 #loginCard h2{margin:12px 0 4px;font-size:20px;color:#0E7CC4}
 #loginCard p{font-size:13px;color:#0E7CC4;margin:6px 0 14px;line-height:1.5}
-#loginCard input{width:100%;padding:13px;border-radius:12px;border:2px solid #0E7CC4;outline:none;font-size:15px;margin-bottom:10px;color:#0E7CC4}
-#loginCard input.masked{-webkit-text-security:disc;text-security:disc}
 #loginCard button{width:100%;padding:13px;border:none;border-radius:12px;font-weight:bold;cursor:pointer;font-size:15px;margin-bottom:10px}
 .btn-primary{background:var(--grad);color:#fff}
 .btn-ghost{background:#fff;color:#0E7CC4;border:2px solid #0E7CC4!important}
-#codeBox{display:none}
-#loginMsg{font-size:13px;color:#dc2626;min-height:18px;margin-bottom:8px}
-#maskedPreview{font-size:14px;font-weight:bold;color:#0E7CC4;margin:-2px 0 10px;min-height:20px}
 #prompts{max-width:700px;margin:auto;padding:12px 12px 2px;display:flex;gap:8px;flex-wrap:wrap}
 #prompts button{background:#fff;color:#0E7CC4;border:2px solid #0E7CC4;border-radius:20px;padding:9px 13px;font-weight:bold;cursor:pointer;font-size:13px}
-#prompts button:active{background:#0E7CC4;color:#fff}
 #left{font-size:12px;text-align:center;color:#0E7CC4;padding:8px}
 #chat{padding:12px 12px 135px;max-width:700px;margin:auto}
 .msg{padding:12px 14px;border-radius:18px;margin-bottom:8px;word-break:break-word;line-height:1.5;overflow-wrap:anywhere}
 .msg.me{background:var(--grad);color:#fff;margin-left:20%;border-bottom-right-radius:6px}
 .msg.ai{background:#fff;color:#12384f;margin-right:10%;border:2px solid #BFE3F7;border-bottom-left-radius:6px}
 .msg.ai strong{color:#0E7CC4}
+.msg.ai a{color:#0E7CC4;font-weight:bold;word-break:break-all}
 .msg code{background:#EAF6FD;color:#0E7CC4;padding:2px 5px;border-radius:6px}
 .filebubble{background:#EAF6FD!important;color:#0E7CC4!important;border:2px solid #0E7CC4}
 .doccard{background:#EAF6FD;border:2px solid #0E7CC4;border-radius:14px;padding:14px;display:flex;gap:12px;align-items:center;cursor:pointer}
@@ -63,7 +58,6 @@ header{background:var(--grad);padding:12px 14px;position:sticky;top:0;z-index:30
 .msg-actions{display:flex;gap:6px;margin-top:10px;flex-wrap:nowrap}
 .msg-actions button{width:36px;height:36px;flex:0 0 36px;border:1px solid #D7EAF6;background:#fff;border-radius:50%;cursor:pointer;color:#5B7A8D;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.08);padding:0}
 .msg-actions button svg{width:18px;height:18px}
-.msg-actions button:active{background:#0E7CC4;color:#fff}
 #chatTools{max-width:700px;margin:6px auto 0;padding:0 12px;display:flex;justify-content:flex-end}
 #chatTools button{width:40px;height:40px;border:1px solid #D7EAF6;background:#fff;border-radius:50%;cursor:pointer;color:#0E7CC4;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.08)}
 #chatTools button svg{width:20px;height:20px}
@@ -81,13 +75,9 @@ header{background:var(--grad);padding:12px 14px;position:sticky;top:0;z-index:30
 <body>
 <div id="loginWall"><div id="loginCard">
 <div class="center-stack"><div class="logo-circle"><img src="anorld-logo.png" alt="A" onerror="this.style.display='none';document.getElementById('logoA2').style.display='block'"><span id="logoA2" style="display:none">A</span></div><h2>ANORLD AI</h2></div>
-<p>Login with Phone to continue<br>Enter SA number starting with 27</p><div id="loginMsg"></div>
-<input id="phoneInput" class="masked" type="text" placeholder="27xxxxxxxxx e.g. 27821234567" inputmode="numeric" pattern="[0-9]*" maxlength="11" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" name="anorld-phone-no-autofill-xyz">
-<div id="maskedPreview">Start with 27, e.g. 27821234567</div>
-<button type="button" class="btn-primary" onclick="sendCode()">Send SMS Code</button>
-<div id="codeBox"><input id="codeInput" class="masked" type="text" placeholder="Enter 6-digit code" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off"><button type="button" class="btn-primary" onclick="verifyCode()">Verify and Chat</button><p style="font-size:12px">Demo code for now: <b>123456</b></p></div>
-<button type="button" class="btn-ghost" onclick="continueAsGuest()">Continue as Guest</button>
-<p style="font-size:11px">Your number is hashed and masked. We never show your full number. Type DELETE ME anytime to delete your data.<br>© 2026 Anorld AI • A product of PageIT CBC</p>
+<p>Knows The World, Lives In South Africa<br>Free plan: 10 questions per day<br><br>Phone SMS login is coming soon.<br>For now, continue safely as Guest on this device.</p>
+<button type="button" class="btn-primary" onclick="continueAsGuest()">Start Chatting Free</button>
+<p style="font-size:11px">Your guest ID is saved only on this device and hashed on our server. We never show your full number. Type DELETE ME anytime to delete your data.<br>© 2026 Anorld AI • A product of PageIT CBC</p>
 </div></div>
 <div id="wake">Anorld is thinking...</div>
 <div id="overlay" onclick="toggleDrawer(false)"></div>
@@ -127,10 +117,10 @@ header{background:var(--grad);padding:12px 14px;position:sticky;top:0;z-index:30
 <div id="footer">© 2026 Anorld AI • A product of PageIT CBC • Knows The World, Lives In South Africa<br><a href="#" onclick="quickSend('MY DATA');return false;">Privacy</a> • <a href="#" onclick="quickSend('DELETE ME');return false;">Delete My Data</a> • <a href="#" onclick="quickSend('MENU');return false;">Plans</a></div>
 </div>
 <script>
-let phone=sessionStorage.getItem('anorld_phone')||sessionStorage.getItem('anorld_guest_id')||'';
-let isLoggedIn=!!sessionStorage.getItem('anorld_logged_in');
-let pendingFile=null,pendingFileName="",lastQ="",lastA="",mediaRecorder=null,audioChunks=[],isRecording=false,chatHistory=[],realPhone='',codeStore=[];
-const HISTORY_KEY='anorld_chat_history_v5';
+let phone=localStorage.getItem('anorld_guest_id')||'';
+let isLoggedIn=!!localStorage.getItem('anorld_logged_in');
+let pendingFile=null,pendingFileName="",lastQ="",lastA="",mediaRecorder=null,audioChunks=[],isRecording=false,chatHistory=[],codeStore=[],voiceStream=null;
+function historyKey(){return 'anorld_chat_history_v6_'+(phone||'guest');}
 const ICONS={
 copy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
 share:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 5l7 7-7 7v-4C7 15 4 17 2 20c0-7 4-11 11-11z"/></svg>',
@@ -139,9 +129,10 @@ bad:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
 pdf:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 17v-6h2a2 2 0 0 1 0 4H9"/></svg>',
 word:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M8 12l1.5 6L12 12l2.5 6L16 12"/></svg>',
 check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M4 12l5 5L20 6"/></svg>'};
-function escapeHtml(s){return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+function escapeHtml(s){return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
 function formatInline(text){
   let html=escapeHtml(text);
+  html=html.replace(/(https?:\/\/[^\s<]+[^\s<.,)])/g,'<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
   html=html.replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>");
   html=html.replace(/\*([^*\n]+)\*/g,"<em>$1</em>");
   html=html.replace(/(^|\n)#{1,3}\s+(.+)/g,"$1<strong>$2</strong>");
@@ -155,8 +146,7 @@ function formatMessage(text){
   for(let i=0;i<parts.length;i+=3){
     if(parts[i])html+=formatInline(parts[i]);
     if(i+2<parts.length){
-      const lang=parts[i+1]||"code";
-      const code=parts[i+2]||"";
+      const lang=parts[i+1]||"code";const code=parts[i+2]||"";
       const id=codeStore.push(code)-1;
       html+='<details class="codebox"><summary>View code • '+escapeHtml(lang)+'</summary><div class="codehead"><span>'+escapeHtml(lang)+'</span><button type="button" onclick="copyCode('+id+',this)">Copy</button></div><pre><code>'+escapeHtml(code)+'</code></pre></details>';
     }
@@ -165,56 +155,29 @@ function formatMessage(text){
 }
 function copyCode(id,btn){copyText(codeStore[id]||"",btn);btn.textContent="Copied";setTimeout(()=>btn.textContent="Copy",1200);}
 function toggleDrawer(open){document.getElementById('drawer').classList.toggle('open',open);document.getElementById('overlay').style.display=open?'block':'none';updateDrawer();if(open)refreshLeft();}
-function updateDrawer(){const guest=!phone||phone.startsWith('guest-');document.getElementById('drawerUser').textContent=(guest?'Guest':'User ID: ')+maskPhone(phone);document.getElementById('planBadge').textContent='FREE PLAN';}
+function maskPhone(p){if(!p||p.startsWith('guest-'))return'Guest **** ****';const c=p.replace(/[^0-9+]/g,'');return c.length>=3?c.slice(0,3)+' **** ****':'+27 **** ****';}
+function updateDrawer(){document.getElementById('drawerUser').textContent='User ID: '+maskPhone(phone);document.getElementById('planBadge').textContent='FREE PLAN';}
 function setLeft(left){document.getElementById('left').textContent='Questions left today: '+left+' / 10 • Your ID: '+maskPhone(phone);document.getElementById('drawerLeft').textContent='Questions left today: '+left+' / 10';updateDrawer();}
-async function refreshLeft(){try{const r=await fetch('/api/usage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:phone})});const d=await r.json();if(d.left!==undefined)setLeft(d.left);}catch(e){}}
+async function refreshLeft(){if(!phone)return;try{const r=await fetch('/api/usage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:phone})});const d=await r.json();if(d.left!==undefined)setLeft(d.left);}catch(e){}}
 function quickSend(text){toggleDrawer(false);document.getElementById('msgInput').value=text;if(text.endsWith(': ')){document.getElementById('msgInput').focus();return;}sendChat();}
-function saveHistory(){try{localStorage.setItem(HISTORY_KEY,JSON.stringify(chatHistory.slice(-100)));}catch(e){}}
-function loadHistory(){try{chatHistory=JSON.parse(localStorage.getItem(HISTORY_KEY)||'[]')||[];}catch(e){chatHistory=[];}}
-function renderHistory(){document.getElementById('chat').innerHTML='';codeStore=[];chatHistory.forEach(m=>{if(m.doc)renderDoc(m.doc,false);else renderMsg(m.text,m.who,false);});window.scrollTo(0,document.body.scrollHeight);}
-function maskPhone(p){if(!p)return'Guest';if(p.startsWith('guest-'))return'Guest **** ****';const c=p.replace(/[^0-9+]/g,'');return c.length>=3?c.slice(0,3)+' **** ****':'+27 **** ****';}
-function isValidSA(d){return /^27[6-8][0-9]{8}$/.test(d);}
-function onPhoneInput(){
-  const el=document.getElementById('phoneInput');
-  let d=(el.value||'').replace(/[^0-9]/g,'').slice(0,11);
-  if(el.value!==d)el.value=d;
-  const preview=document.getElementById('maskedPreview');
-  if(!d){realPhone='';preview.textContent='Start with 27, e.g. 27821234567';preview.style.color='#0E7CC4';return;}
-  realPhone='+'+d;
-  const ok=isValidSA(d);
-  preview.textContent=ok?'You entered: +27 **** **** ✓':'Invalid SA number: must be 27 + 9 digits ('+d.length+'/11)';
-  preview.style.color=ok?'#0E7CC4':'#dc2626';
-  if(!ok)document.getElementById('codeBox').style.display='none';
-}
-function onCodeInput(){const el=document.getElementById('codeInput');let d=(el.value||'').replace(/[^0-9]/g,'').slice(0,6);if(el.value!==d)el.value=d;}
-function clearLoginBox(){realPhone='';document.getElementById('phoneInput').value='';const p=document.getElementById('maskedPreview');p.textContent='Start with 27, e.g. 27821234567';p.style.color='#0E7CC4';document.getElementById('codeInput').value='';document.getElementById('codeBox').style.display='none';document.getElementById('loginMsg').textContent='';}
-function showLogin(){clearLoginBox();document.getElementById('loginWall').style.display='flex';}
+function saveHistory(){try{localStorage.setItem(historyKey(),JSON.stringify(chatHistory.slice(-100)));}catch(e){}}
+function loadHistory(){try{chatHistory=JSON.parse(localStorage.getItem(historyKey())||'[]')||[];}catch(e){chatHistory=[];}}
+function renderHistory(){document.getElementById('chat').innerHTML='';codeStore=[];let prevQ='';chatHistory.forEach(m=>{if(m.who==='me')prevQ=m.text;if(m.doc)renderDoc(m.doc,false);else renderMsg(m.text,m.who,false,prevQ);});window.scrollTo(0,document.body.scrollHeight);}
+function showLogin(){document.getElementById('loginWall').style.display='flex';}
 function hideLogin(){document.getElementById('loginWall').style.display='none';refreshLeft();}
-function sendCode(){
-  onPhoneInput();
-  const d=(document.getElementById('phoneInput').value||'').replace(/[^0-9]/g,'');
-  if(!isValidSA(d)){
-    document.getElementById('loginMsg').textContent='Invalid number. Enter SA number starting with 27, e.g. 27821234567';
-    document.getElementById('loginMsg').style.color='#dc2626';
-    document.getElementById('codeBox').style.display='none';
-    return;
-  }
-  phone='+'+d;realPhone=phone;sessionStorage.setItem('anorld_phone',phone);
-  document.getElementById('loginMsg').textContent='SMS code sent to +27 **** **** (demo: use 123456)';
-  document.getElementById('loginMsg').style.color='#0E7CC4';
-  document.getElementById('codeBox').style.display='block';
-  setTimeout(()=>document.getElementById('codeInput').focus(),100);
+function continueAsGuest(){
+  if(!phone){phone='guest-'+Math.random().toString(36).slice(2,12)+Date.now().toString(36);localStorage.setItem('anorld_guest_id',phone);}
+  localStorage.setItem('anorld_logged_in','guest');isLoggedIn=true;loadHistory();hideLogin();renderHistory();
+  if(!chatHistory.length)addMsg('Hello. I am **Anorld AI** - Knows The World, Lives In South Africa.\n\nYou are continuing as Guest ('+maskPhone(phone)+'). Ask me anything, upload a file, or tap the microphone to talk.\n\nType **MY DATA** to see what I store. Type **DELETE ME** to delete it all.','ai');
 }
-function verifyCode(){onCodeInput();if(document.getElementById('codeInput').value.trim()!=='123456'){document.getElementById('loginMsg').textContent='Wrong code. Demo code is 123456.';document.getElementById('loginMsg').style.color='#dc2626';return;}sessionStorage.setItem('anorld_logged_in','1');sessionStorage.setItem('anorld_phone',phone);isLoggedIn=true;hideLogin();clearLoginBox();addMsg('Welcome back. You are logged in as +27 **** ****\n\nAsk me anything, upload a file, or tap the microphone to talk.','ai');}
-function continueAsGuest(){if(!phone||phone.startsWith('+')){phone='guest-'+Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);sessionStorage.setItem('anorld_guest_id',phone);}sessionStorage.setItem('anorld_logged_in','guest');hideLogin();clearLoginBox();addMsg('Hello. I am **Anorld AI** - Knows The World, Lives In South Africa.\n\nYou are continuing as Guest ('+maskPhone(phone)+'). Ask me anything, upload a file, or tap the microphone to talk.\n\nType **MY DATA** to see what I store. Type **DELETE ME** to delete it all.','ai');}
-function logout(){toggleDrawer(false);sessionStorage.removeItem('anorld_logged_in');sessionStorage.removeItem('anorld_phone');showLogin();}
+function logout(){toggleDrawer(false);localStorage.removeItem('anorld_logged_in');document.getElementById('chat').innerHTML='';showLogin();}
 function copyText(text,btn){const done=()=>{if(btn&&btn.textContent!=='Copy'&&btn.textContent!=='Copied'){const old=btn.innerHTML;btn.innerHTML=ICONS.check;setTimeout(()=>btn.innerHTML=old,1200);}};if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(done).catch(()=>fallbackCopy(text,done));}else fallbackCopy(text,done);}
 function fallbackCopy(text,done){const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done();}catch(e){alert('Long-press to copy');}ta.remove();}
-function shareText(text){if(navigator.share){navigator.share({title:'Anorld AI',text:text}).catch(()=>{});}}
+function shareText(text){if(navigator.share){navigator.share({title:'Anorld AI',text:text}).catch(()=>{});}else{copyText(text);alert('Copied. Paste to share.');}}
 function copyWholeChat(btn){if(!chatHistory.length){alert('No chat yet to copy.');return;}let full="ANORLD AI - Knows The World, Lives In South Africa\nA product of PageIT CBC\n---\n\n";chatHistory.forEach(m=>{full+=(m.who==='me'?"YOU: ":"ANORLD: ")+m.text+"\n\n";});copyText(full+"---\nCopied from Anorld AI",btn);}
-function clearChatView(){if(!confirm('Clear screen? This only clears what you SEE. Type DELETE ME to delete saved chats.'))return;document.getElementById('chat').innerHTML='';addMsg('Screen cleared. Ask me anything new.','ai');}
+function clearChatView(){if(!confirm('Clear screen and saved chat on this device? Type DELETE ME to delete server chats.'))return;chatHistory=[];try{localStorage.removeItem(historyKey());}catch(e){}document.getElementById('chat').innerHTML='';renderMsg('Screen cleared. Ask me anything new.','ai');}
 function iconBtn(icon,title,fn){const b=document.createElement('button');b.innerHTML=ICONS[icon];b.title=title;b.setAttribute('aria-label',title);b.onclick=fn;return b;}
-function renderMsg(text,who,isFile=false){
+function renderMsg(text,who,isFile=false,questionForFeedback=''){
   const d=document.createElement('div');d.className='msg '+who+(isFile?' filebubble':'');
   const p=document.createElement('div');
   if(who==='ai'){p.innerHTML=formatMessage(text);}else{p.textContent=text;p.style.whiteSpace='pre-wrap';}
@@ -223,14 +186,14 @@ function renderMsg(text,who,isFile=false){
   actions.appendChild(iconBtn('copy','Copy',e=>copyText(text,e.currentTarget)));
   if(who==='ai'){
     actions.appendChild(iconBtn('share','Share',()=>shareText(text)));
-    actions.appendChild(iconBtn('pdf','Download PDF',()=>{lastA=text;downloadDoc('pdf');}));
-    actions.appendChild(iconBtn('word','Download Word',()=>{lastA=text;downloadDoc('docx');}));
-    actions.appendChild(iconBtn('good','Good',e=>sendFeedback('good',e.currentTarget,text)));
-    actions.appendChild(iconBtn('bad','Bad',e=>sendFeedback('bad',e.currentTarget,text)));
+    actions.appendChild(iconBtn('pdf','Download PDF',()=>downloadDocText('pdf',text,questionForFeedback||'Anorld Document','Anorld-Document')));
+    actions.appendChild(iconBtn('word','Download Word',()=>downloadDocText('docx',text,questionForFeedback||'Anorld Document','Anorld-Document')));
+    actions.appendChild(iconBtn('good','Good',e=>sendFeedback('good',e.currentTarget,text,questionForFeedback)));
+    actions.appendChild(iconBtn('bad','Bad',e=>sendFeedback('bad',e.currentTarget,text,questionForFeedback)));
   }
   d.appendChild(actions);document.getElementById('chat').appendChild(d);window.scrollTo(0,document.body.scrollHeight);return d;
 }
-function downloadDocText(kind,text,title,filename){fetch('/api/download-'+kind,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:text,title:title})}).then(r=>r.blob()).then(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=(filename||'Anorld-Document')+'.'+kind;a.click();});}
+function downloadDocText(kind,text,title,filename){fetch('/api/download-'+kind,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:text,title:title})}).then(r=>r.blob()).then(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=(filename||'Anorld-Document')+'.'+kind;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);});}
 function renderDoc(doc,save=true){
   const d=document.createElement('div');d.className='msg ai';
   d.innerHTML='<div class="doccard"><div class="docicon">📄</div><div><div class="doctitle"></div><div class="docsub">Tap to download document</div></div></div><div class="docbtns"><button type="button">Download PDF</button><button type="button">Download Word</button></div>';
@@ -242,12 +205,12 @@ function renderDoc(doc,save=true){
   document.getElementById('chat').appendChild(d);window.scrollTo(0,document.body.scrollHeight);
   if(save){chatHistory.push({who:'ai',text:'[Document: '+doc.filename+'.pdf]',doc:doc});saveHistory();}
 }
-function addMsg(text,who,isFile=false){chatHistory.push({who:who,text:text});saveHistory();return renderMsg(text,who,isFile);}
-function sendFeedback(fb,btn,answer){fetch('/api/feedback',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:phone,question:lastQ,answer:answer||lastA,feedback:fb})});const old=btn.innerHTML;btn.innerHTML=ICONS.check;btn.style.background='#0E7CC4';btn.style.color='#fff';setTimeout(()=>{btn.innerHTML=old;btn.style.background='#fff';btn.style.color='';},1500);}
-function downloadDoc(kind){fetch('/api/download-'+kind,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:lastA,title:lastQ||'Anorld Document'})}).then(r=>r.blob()).then(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='Anorld-Document.'+kind;a.click();});}
+function addMsg(text,who,isFile=false){chatHistory.push({who:who,text:text});saveHistory();return renderMsg(text,who,isFile,lastQ);}
+function sendFeedback(fb,btn,answer,question){fetch('/api/feedback',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:phone,question:question||lastQ,answer:answer||lastA,feedback:fb})});const old=btn.innerHTML;btn.innerHTML=ICONS.check;btn.style.background='#0E7CC4';btn.style.color='#fff';setTimeout(()=>{btn.innerHTML=old;btn.style.background='#fff';btn.style.color='';},1500);}
 async function sendChat(){
   const inp=document.getElementById('msgInput');const text=inp.value.trim();if(!text)return;
-  if(text.toLowerCase()==='delete me'){if(!confirm('Delete ALL your chats? This cannot be undone.')){inp.value='';return;}chatHistory=[];try{localStorage.removeItem(HISTORY_KEY);}catch(e){}document.getElementById('chat').innerHTML='';}
+  const isDelete=text.toLowerCase()==='delete me';
+  if(isDelete&&!confirm('Delete ALL your chats? This cannot be undone.')){inp.value='';return;}
   addMsg(text,'me');lastQ=text;inp.value='';
   const wake=document.getElementById('wake');wake.style.display='block';wake.textContent='Anorld is thinking... Please wait.';
   try{
@@ -255,6 +218,7 @@ async function sendChat(){
     const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:text,phone:phone}),signal:controller.signal});
     clearTimeout(timeout);wake.style.display='none';
     const d=await r.json();lastA=d.reply||d.error||'No reply';
+    if(isDelete&&r.ok){chatHistory=[];try{localStorage.removeItem(historyKey());}catch(e){}document.getElementById('chat').innerHTML='';}
     if(d.is_document&&d.document_text){renderDoc({title:d.document_title||'Anorld Document',filename:d.document_filename||'Anorld-Document',text:d.document_text});}
     else{addMsg(lastA,'ai');}
     if(d.left!==undefined)setLeft(d.left);
@@ -270,36 +234,35 @@ function handleFile(input){
   document.getElementById('chat').appendChild(div);window.scrollTo(0,document.body.scrollHeight);input.value='';
 }
 async function doUpload(promptText){
-  if(!pendingFile)return;addMsg('Reading '+pendingFileName+'...','ai');
+  if(!pendingFile)return;const reading=renderMsg('Reading '+pendingFileName+'...','ai');
   const fd=new FormData();fd.append('file',pendingFile);fd.append('prompt',promptText);fd.append('phone',phone);lastQ='[File: '+pendingFileName+'] '+promptText;
-  try{const r=await fetch('/api/upload',{method:'POST',body:fd});const d=await r.json();if(d.error){addMsg(d.error,'ai');return;}lastA=d.reply;addMsg(lastA,'ai');if(d.left!==undefined)setLeft(d.left);}catch(e){addMsg('Upload failed. Please try a smaller PDF (under 5 MB).','ai');}
+  try{const r=await fetch('/api/upload',{method:'POST',body:fd});const d=await r.json();reading.remove();if(d.error){addMsg(d.error,'ai');return;}lastA=d.reply;addMsg(lastA,'ai');if(d.left!==undefined)setLeft(d.left);}catch(e){reading.remove();addMsg('Upload failed. Please try a smaller PDF (under 5 MB).','ai');}
   pendingFile=null;const b=document.getElementById('uploadBtns');if(b)b.remove();
 }
 async function toggleVoice(){
   const btn=document.getElementById('voiceBtn');
   if(!isRecording){
-    try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});mediaRecorder=new MediaRecorder(stream);audioChunks=[];mediaRecorder.ondataavailable=e=>{if(e.data.size>0)audioChunks.push(e.data);};mediaRecorder.onstop=sendVoice;mediaRecorder.start();isRecording=true;btn.style.background='#dc2626';addMsg('Recording... Please speak now, tap stop to finish.','ai');}
-    catch(e){addMsg('Microphone is blocked. Please allow microphone access, or type your question.','ai');}
+    try{
+      voiceStream=await navigator.mediaDevices.getUserMedia({audio:true});
+      mediaRecorder=new MediaRecorder(voiceStream);audioChunks=[];
+      mediaRecorder.ondataavailable=e=>{if(e.data.size>0)audioChunks.push(e.data);};
+      mediaRecorder.onstop=sendVoice;mediaRecorder.start();isRecording=true;btn.style.background='#dc2626';
+      renderMsg('Recording... Please speak now, tap stop to finish.','ai');
+    }catch(e){addMsg('Microphone is blocked. Please allow microphone access, or type your question.','ai');}
   }else{mediaRecorder.stop();isRecording=false;btn.style.background='';}
 }
 async function sendVoice(){
+  if(voiceStream){voiceStream.getTracks().forEach(t=>t.stop());voiceStream=null;}
   const blob=new Blob(audioChunks,{type:'audio/webm'});if(blob.size<1000){addMsg('Voice message was too short. Please speak for 3+ seconds.','ai');return;}
-  addMsg('Processing your voice message...','ai');
+  const processing=renderMsg('Processing your voice message...','ai');
   const fd=new FormData();fd.append('audio',blob,'voice.webm');fd.append('phone',phone);
-  try{const r=await fetch('/api/voice',{method:'POST',body:fd});const d=await r.json();if(d.error){addMsg(d.error,'ai');return;}lastQ='[Voice] '+(d.transcript||'');lastA=d.reply;addMsg('You said: '+(d.transcript||''),'me');addMsg(lastA,'ai');if(d.left!==undefined)setLeft(d.left);}
-  catch(e){addMsg('Voice message failed. Please type your question.','ai');}
+  try{const r=await fetch('/api/voice',{method:'POST',body:fd});const d=await r.json();processing.remove();if(d.error){addMsg(d.error,'ai');return;}lastQ='[Voice] '+(d.transcript||'');lastA=d.reply;addMsg('You said: '+(d.transcript||''),'me');addMsg(lastA,'ai');if(d.left!==undefined)setLeft(d.left);}
+  catch(e){processing.remove();addMsg('Voice message failed. Please type your question.','ai');}
 }
 window.onload=()=>{
-  const pi=document.getElementById('phoneInput');
-  pi.addEventListener('input',onPhoneInput);
-  pi.addEventListener('paste',()=>setTimeout(onPhoneInput,50));
-  pi.addEventListener('change',onPhoneInput);
-  const ci=document.getElementById('codeInput');
-  ci.addEventListener('input',onCodeInput);
-  ci.addEventListener('paste',()=>setTimeout(onCodeInput,50));
-  clearLoginBox();loadHistory();
+  loadHistory();
   if(isLoggedIn&&phone){hideLogin();renderHistory();if(!chatHistory.length)addMsg('Hello. Welcome back as '+maskPhone(phone)+'.\n\nAsk me anything, upload a file, or tap the microphone to talk.','ai');}
-  else{showLogin();if(chatHistory.length)renderHistory();}
+  else{showLogin();}
   updateDrawer();fetch('/ping').catch(()=>{});
 };
 </script>
