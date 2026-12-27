@@ -77,13 +77,13 @@ SYSTEM_PROMPT = (
     "You are Anorld AI - Knows The World, Lives In South Africa. "
     "A product of PageIT CBC. Developed in North West, South Africa.\n\n"
     "ACCURACY RULE - MOST IMPORTANT: Accuracy beats speed and confidence. "
+    "TIER 1 STABLE KNOWLEDGE: Well-known history, science, geography, company founders, how things work, general explanations - answer from knowledge, do not refuse just because no search results. Example: Nvidia was founded in 1993 by Jensen Huang, Chris Malachowsky and Curtis Priem. "
+    "TIER 2 CURRENT / CHANGING FACTS: Current office holders, prices, dates, deadlines, news, scores, weather, laws, funding terms, latest products - answer ONLY from VERIFIED FACTS, SEARCH RESULTS, RESEARCH SOURCES or LINK CONTENT. If no source for Tier 2, say could not verify. "
     "VERIFIED FACTS override SEARCH RESULTS and training memory. "
-    "If SEARCH RESULTS, RESEARCH SOURCES or LINK CONTENT are provided, answer factual claims ONLY from those sources and VERIFIED FACTS. "
-    "Cite source website in brackets after key facts, for example [sedfa.org.za]. "
+    "If SEARCH RESULTS, RESEARCH SOURCES or LINK CONTENT are provided, prefer them over memory and cite source website in brackets after key facts, for example [nvidia.com]. "
     "For research, cite paper title and link exactly as provided. Do not invent findings beyond abstracts shown. "
     "Prefer official and newest sources. Old speeches, old directories and Wikipedia may be outdated. "
     "If sources conflict, say sources conflict, show newest first, and explain older source may be outdated. "
-    "If sources do not contain the answer, say: I could not verify that from available sources. Do not guess. "
     "Do not invent names, dates, prices, phone numbers, addresses, laws or statistics. "
     "Never invent a link. Only give links that appear in SEARCH RESULTS, RESEARCH SOURCES or LINK CONTENT. "
     "Maths: show working step by step and double-check arithmetic.\n\n"
@@ -235,8 +235,24 @@ def should_search(message):
             return True
     except Exception:
         pass
-    factual = ["who", "what", "when", "where", "why", "how much", "how many", "price", "cost", "date", "deadline", "latest", "today", "current", "news", "weather", "score", "result", "president", "minister", "mayor", "funding", "grant", "loan", "sassa", "sars", "sedfa", "sefa", "trep", "law", "legal", "school", "university", "hospital", "bank", "phone number", "address", "open", "closed", "apply", "requirements", "qualify", "history", "capital", "population", "exchange rate", "rand", "dollar"]
-    return any(w in low for w in factual) or "?" in message
+    factual = ["who", "what", "when", "where", "why", "how", "tell me", "explain", "founder", "founded", "company", "performance", "chips", "price", "cost", "date", "deadline", "latest", "today", "current", "news", "weather", "score", "result", "president", "minister", "mayor", "funding", "grant", "loan", "sassa", "sars", "sedfa", "sefa", "trep", "law", "legal", "school", "university", "hospital", "bank", "phone number", "address", "open", "closed", "apply", "requirements", "qualify", "history", "capital", "population", "exchange rate", "rand", "dollar"]
+    if any(w in low for w in factual) or "?" in message:
+        return True
+    return len(low.split()) >= 3
+
+def expand_followup(message, history_text):
+    # Short follow-up like "Performance wise" -> search previous topic + follow-up
+    if len(message.split()) > 4 or not history_text:
+        return message
+    user_lines = re.findall(r"(?m)^USER:\s*(.+)$", history_text)
+    if not user_lines:
+        return message
+    previous = user_lines[-1].strip()
+    if previous.lower() == message.lower():
+        return message
+    expanded = previous + " " + message
+    print("FOLLOWUP EXPAND: " + expanded, flush=True)
+    return expanded
 
 def rewrite_search_query(query):
     low = query.lower()
@@ -247,6 +263,8 @@ def rewrite_search_query(query):
         return "Rustenburg Local Municipality executive mayor elected " + year + " Thabang David Rampou"
     if "mayor" in low:
         return query + " local municipality executive mayor elected " + year + " current"
+    if "nvidia" in low and "founder" in low:
+        return "Nvidia founded 1993 founders Jensen Huang Chris Malachowsky Curtis Priem official"
     if any(w in low for w in ["who is", "current", "latest", "today", "elected", "deadline", "price"]):
         return query + " " + year
     return query
@@ -284,6 +302,7 @@ def try_one_provider(client, model, messages, provider_name):
 
 def ask_ai(user_message, history_text=""):
     final_message = user_message
+    search_query = expand_followup(user_message, history_text)
     urls = re.findall(r"https?://[^\s)]+", user_message)
     low = user_message.lower()
     if not urls and history_text and any(w in low for w in ["link", "document", "generate", "those", "that pdf", "download"]):
@@ -298,22 +317,22 @@ def ask_ai(user_message, history_text=""):
             break
     if link_content:
         final_message = "LINK CONTENT FROM " + used_url + " (checked " + date.today().isoformat() + "):\n" + link_content[:12000] + "\n\nUser request: " + user_message + "\n\nAnswer ONLY from link content for facts. Cite [" + used_url + "]. Do not summarise unless asked."
-    elif should_search(user_message) or needs_research(user_message):
+    elif should_search(search_query) or needs_research(search_query):
         sources = ""
-        if needs_research(user_message):
+        if needs_research(search_query):
             try:
-                research_sources = search_research(user_message) or ""
+                research_sources = search_research(search_query) or ""
                 if research_sources:
                     print("RESEARCH sources found", flush=True)
                     sources += research_sources[:6000] + "\n\n"
             except Exception as e:
                 print("RESEARCH FAIL: " + str(e), flush=True)
-        if should_search(user_message):
-            sources += search_and_fetch(user_message)
+        if should_search(search_query):
+            sources += search_and_fetch(search_query)
         if sources.strip():
-            final_message = sources + "\n\nQuestion: " + user_message + "\n\nAnswer ONLY from sources and VERIFIED FACTS. Cite source website or paper link in brackets. Prefer newest and official. If sources do not answer, say: I could not verify that from available sources."
+            final_message = sources + "\n\nQuestion: " + user_message + "\n\nSearch topic used: " + search_query + "\n\nPrefer sources and VERIFIED FACTS, cite source website or paper link in brackets. Tier 1 stable knowledge may supplement. Tier 2 current facts only from sources. If sources do not answer Tier 2, say: I could not verify that from available sources."
         else:
-            final_message = user_message + "\n\nNote: Search returned no sources. Do not guess current facts. Say you could not verify if unsure."
+            final_message = user_message + "\n\nNote: Search returned no sources. Tier 1 stable knowledge: answer normally. Tier 2 current facts: do not guess, say could not verify."
     today_text = "Today is " + date.today().strftime("%A, %d %B %Y") + " in South Africa. "
     messages = [{"role": "system", "content": today_text + SYSTEM_PROMPT}]
     if history_text:
@@ -409,7 +428,7 @@ def home():
 
 @app.route("/ping")
 def ping():
-    return jsonify({"status": "ok", "search": bool(os.environ.get("TAVILY_API_KEY")), "openrouter": bool(OPENROUTER_API_KEY), "version": "v7.6"})
+    return jsonify({"status": "ok", "search": bool(os.environ.get("TAVILY_API_KEY")), "openrouter": bool(OPENROUTER_API_KEY), "version": "v7.7"})
 
 @app.route("/api/chat", methods=["POST"])
 def chat():
