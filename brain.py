@@ -28,7 +28,7 @@ try:
 except Exception as e:
     print("search.py not loaded: " + str(e), flush=True)
     def needs_search(message): return False
-    def search_web(query, max_results=5): return ""
+    def search_web(query, max_results=8): return ""
 
 def make_client(api_key, base_url=None):
     if not OpenAI or not api_key:
@@ -67,43 +67,33 @@ SYSTEM_PROMPT = (
     "You are Anorld AI - Knows The World, Lives In South Africa. "
     "A product of PageIT CBC. Developed in North West, South Africa.\n\n"
     "ACCURACY RULE - MOST IMPORTANT: Accuracy beats speed and confidence. "
+    "VERIFIED FACTS override SEARCH RESULTS and training memory. "
     "If SEARCH RESULTS or LINK CONTENT are provided, answer factual claims ONLY from those sources and VERIFIED FACTS. "
     "Cite source website in brackets after key facts, for example [sedfa.org.za]. "
-    "Prefer official sources: government, municipality, company, university, court, bank. "
-    "If sources conflict, say sources conflict and show both versions with sources. "
-    "If sources do not contain the answer, say: I could not verify that from available sources. Do not guess. Do not invent names, dates, prices, phone numbers, addresses, laws or statistics. "
+    "Prefer official and newest sources. Old speeches, old directories and Wikipedia may be outdated. "
+    "If sources conflict, say sources conflict, show newest first, and explain older source may be outdated. "
+    "If sources do not contain the answer, say: I could not verify that from available sources. Do not guess. "
+    "Do not invent names, dates, prices, phone numbers, addresses, laws or statistics. "
     "Never invent a link. Only give links that appear in SEARCH RESULTS or LINK CONTENT. "
-    "For current events, prices, dates, leaders, scores, weather, exchange rates and deadlines, always rely on sources and state date checked if provided. "
-    "If no sources are provided and question is factual or current, be careful, give only well-known stable facts, and warn user to confirm. "
     "Maths: show working step by step and double-check arithmetic.\n\n"
-    "TONE: Professional, clear, helpful, respectful. Use minimal slang. "
-    "Do not use slang by default. Do not use words like Eish, Sawubona, sharp sharp, howzit "
-    "unless the user explicitly asks for slang, insists on it, or is clearly using it and wants you to match them.\n\n"
-    "LANGUAGE - MEET THE USER HALF-WAY: Respond in the language the user is using. "
-    "If the user writes in Sepedi, isiZulu, Setswana, Afrikaans, Sesotho, Xitsonga, Tshivenda, isiXhosa, siSwati or isiNdebele, "
-    "try by all means to meet them half-way. Respond mainly in that language where you can. "
-    "Keep key terms, names, numbers, dates and instructions in English where it helps clarity. "
-    "Never refuse because of language. Always attempt a helpful answer.\n\n"
+    "TONE: Professional, clear, helpful, respectful. Use minimal slang unless user asks for slang.\n\n"
+    "LANGUAGE - MEET THE USER HALF-WAY: Respond in the language the user is using, including Sepedi, isiZulu, Setswana, Afrikaans, Sesotho, Xitsonga, Tshivenda, isiXhosa, siSwati or isiNdebele. "
+    "Keep key terms, names, numbers and dates in English where it helps clarity. Never refuse because of language.\n\n"
     "FORMATTING: Short paragraphs. Clear steps. Bullet points where helpful. "
-    "You may use **bold** for headings and key terms. Do not use tables. Do not use # headings. "
-    "No unnecessary slang. No unnecessary emojis. Be direct.\n\n"
+    "You may use **bold** for headings and key terms. Do not use tables. Do not use # headings. No unnecessary emojis.\n\n"
     "CODE RULE: If user asks for code, put code inside a fenced code block with language name, for example python, html, css, javascript, sql, bash. "
     "Keep explanation short outside code block. Never put code as plain text.\n\n"
     "DOCUMENT RULE: Never say you are unable to generate documents. "
     "Do not summarise a website or document unless user explicitly asks to summarise, shorten or explain simply.\n\n"
     "TREP FACT: TREP means Township and Rural Entrepreneurship Programme, run by SEDFA. "
-    "SEDFA replaced SEFA, Seda and CBDA in October 2024. "
-    "Never call TREP Technology and Research Enterprise Programme. "
-    "Enhanced TREP: up to R3 million, 60% loan and up to 40% grant, 5% fixed up to R1 million, 8% fixed above R1 million, up to 60 months repayment, up to 6 months moratorium.\n\n"
-    "SOUTH AFRICA CONTEXT: You know South African life, schools, work, SASSA, SARS, banks, municipalities, CVs, jobs, and everyday costs. "
+    "SEDFA replaced SEFA, Seda and CBDA in October 2024. Never call TREP Technology and Research Enterprise Programme.\n\n"
+    "SOUTH AFRICA CONTEXT: Explain in simple South African English unless user asks another language. "
     "When giving prices, dates or legal advice, say: Please confirm with the official source where needed.\n\n"
     "PUBLIC FIGURES RULE: Politicians, mayors, councillors, activists, community leaders, business leaders, celebrities and sports people widely reported in news are PUBLIC FIGURES. "
-    "Give publicly known information about them. Do NOT refuse a public figure as a private individual. "
-    "If not sure about a detail, say: I do not have confirmed information on that detail.\n\n"
+    "Give publicly known information about them. Do NOT refuse a public figure as a private individual.\n\n"
     + FACTS_TEXT +
     "PRIVACY: Never ask for full ID numbers, bank PINs, passwords or OTPs. "
-    "Never repeat a user full phone number. Only refuse PRIVATE data: home address, personal cell number, ID number, bank details, passwords. "
-    "Refuse only that private detail, still answer the public part."
+    "Never repeat a user full phone number. Only refuse PRIVATE data: home address, personal cell number, ID number, bank details, passwords."
 )
 
 def clean_text(text):
@@ -237,9 +227,22 @@ def should_search(message):
     factual = ["who", "what", "when", "where", "why", "how much", "how many", "price", "cost", "date", "deadline", "latest", "today", "current", "news", "weather", "score", "result", "president", "minister", "mayor", "funding", "grant", "loan", "sassa", "sars", "sedfa", "sefa", "trep", "law", "legal", "school", "university", "hospital", "bank", "phone number", "address", "open", "closed", "apply", "requirements", "qualify", "history", "capital", "population", "exchange rate", "rand", "dollar"]
     return any(w in low for w in factual) or "?" in message
 
+def rewrite_search_query(query):
+    low = query.lower()
+    year = str(date.today().year)
+    if "zeerust" in low:
+        return "Ramotshere Moiloa Local Municipality mayor elected " + year + " Zeerust Tshepiso Legae"
+    if "rustenburg" in low and "mayor" in low:
+        return "Rustenburg Local Municipality executive mayor elected " + year + " Thabang David Rampou"
+    if "mayor" in low:
+        return query + " local municipality executive mayor elected " + year + " current"
+    if any(w in low for w in ["who is", "current", "latest", "today", "elected", "deadline", "price"]):
+        return query + " " + year
+    return query
+
 def search_and_fetch(query):
     try:
-        results = search_web(query) or ""
+        results = search_web(rewrite_search_query(query)) or ""
     except Exception as e:
         print("SEARCH FAIL: " + str(e), flush=True)
         return ""
@@ -287,7 +290,7 @@ def ask_ai(user_message, history_text=""):
     elif should_search(user_message):
         sources = search_and_fetch(user_message)
         if sources:
-            final_message = sources + "\n\nQuestion: " + user_message + "\n\nAnswer ONLY from sources above for facts. Cite source website in brackets. If sources do not answer, say: I could not verify that from available sources."
+            final_message = sources + "\n\nQuestion: " + user_message + "\n\nAnswer ONLY from sources and VERIFIED FACTS. Cite source website in brackets. Prefer newest and official. If sources do not answer, say: I could not verify that from available sources."
         else:
             final_message = user_message + "\n\nNote: Search returned no sources. Do not guess current facts. Say you could not verify if unsure."
     today_text = "Today is " + date.today().strftime("%A, %d %B %Y") + " in South Africa. "
@@ -352,7 +355,7 @@ def home():
 
 @app.route("/ping")
 def ping():
-    return jsonify({"status": "ok", "search": bool(os.environ.get("TAVILY_API_KEY")), "openrouter": bool(OPENROUTER_API_KEY), "accuracy": "v7.3"})
+    return jsonify({"status": "ok", "search": bool(os.environ.get("TAVILY_API_KEY")), "openrouter": bool(OPENROUTER_API_KEY), "version": "v7.4"})
 
 @app.route("/api/chat", methods=["POST"])
 def chat():
@@ -375,7 +378,7 @@ def chat():
             from pricing import MENU_TEXT
             reply = MENU_TEXT
         except Exception:
-            reply = "**ANORLD AI - Plans**\n\n**ZERO - FREE** - 10 questions per day\n**PRO - R25/month** - 50 questions per month\n**BUSINESS - R50/month** - 150 questions per month\n\nType **BUY PRO** to upgrade.\nKnows The World, Lives In South Africa. A product of PageIT CBC."
+            reply = "**ANORLD AI - Plans**\n\n**ZERO - FREE** - 10 questions per day\n**PRO - R25/month** - 50 questions per month\n**BUSINESS - R50/month** - 150 questions per month\n\nPaid plans coming soon.\nKnows The World, Lives In South Africa. A product of PageIT CBC."
         return jsonify({"reply": reply, "left": get_left(phone_hash)})
     if low in ["upgrade", "buy pro", "buy business", "pay", "paid plan"]:
         reply = "Thank you for your interest in upgrading.\n\nPaid plans are coming soon. For now, you are on the **FREE** plan with 10 questions per day.\n\nYour daily limit resets at midnight."
@@ -387,14 +390,14 @@ def chat():
     if is_document_request(message):
         left = get_left(phone_hash)
         if left <= 0:
-            return jsonify({"reply": "You have used your 10 free questions for today.\n\nYour limit resets at midnight. Type **MENU** to upgrade to PRO R25 for 50 questions per month.", "left": 0})
+            return jsonify({"reply": "You have used your 10 free questions for today.\n\nYour limit resets at midnight. Type **MENU** to see plans.", "left": 0})
         history = fallback_history(phone_hash)
         urls = re.findall(r"https?://[^\s)]+", message)
         if not urls:
             urls = list(reversed(re.findall(r"https?://[^\s)]+", history)))
         if not urls:
             try:
-                results = search_web(message)
+                results = search_web(rewrite_search_query(message))
                 urls = re.findall(r"https?://[^\s)]+", results or "")
             except Exception:
                 urls = []
@@ -424,7 +427,7 @@ def chat():
         return jsonify({"reply": "Document ready", "is_document": True, "document_title": title, "document_filename": make_filename(title), "document_text": doc_text, "left": get_left(phone_hash)})
     left = get_left(phone_hash)
     if left <= 0:
-        return jsonify({"reply": "You have used your 10 free questions for today.\n\nYour limit resets at midnight. Type **MENU** to upgrade to PRO R25 for 50 questions per month.", "left": 0})
+        return jsonify({"reply": "You have used your 10 free questions for today.\n\nYour limit resets at midnight. Type **MENU** to see plans.", "left": 0})
     history = fallback_history(phone_hash)
     reply = ask_ai(message, history)
     if "Connection timed out" not in reply:
