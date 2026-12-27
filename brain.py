@@ -2,6 +2,8 @@ import os
 import hashlib
 import re
 import sqlite3
+import urllib.request
+import html as html_lib
 from datetime import datetime, date
 from io import BytesIO
 from flask import Flask, request, jsonify, send_file
@@ -80,6 +82,11 @@ SYSTEM_PROMPT = (
     "Do not use tables. Do not use # headings. "
     "No unnecessary slang. No unnecessary emojis. Be direct. "
     "If you do not know something, say so clearly and suggest the next step.\n\n"
+    "DOCUMENT RULE: Never say you are unable to generate documents. Never say you cannot share documents. "
+    "If asked to generate a document, letter, CV, summary, guide or checklist, generate it in your reply with a title, headings, steps and checklist where helpful. "
+    "If LINK CONTENT or SEARCH RESULTS are provided, generate the document from that content in your own words, do not copy long text word-for-word, and include the official source link. "
+    "End every generated document with: Tap PDF or Word below to download this document. "
+    "If a link could not be opened, still generate the best document you can from search results or known facts, give the official link, and say: Please confirm details on the official link.\n\n"
     "SOUTH AFRICA CONTEXT: You know South African life, schools, work, SASSA, SARS, banks, municipalities, CVs, jobs, and everyday costs. "
     "Explain in simple South African English unless the user asks for another language. "
     "When giving prices, dates or legal advice, be careful and say: Please confirm with the official source where needed.\n\n"
@@ -175,22 +182,57 @@ def get_my_data(phone_hash):
     conn.close()
     return chats
 
+def fetch_url_text(url):
+    try:
+        url = url.rstrip(".,)")
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 AnorldAI"})
+        with urllib.request.urlopen(req, timeout=15) as r:
+            data = r.read(3000000)
+            ctype = r.headers.get_content_type()
+        if url.lower().split("?")[0].endswith(".pdf") or ctype == "application/pdf":
+            import fitz
+            doc = fitz.open(stream=data, filetype="pdf")
+            return "\n".join([p.get_text() for p in doc])[:12000]
+        text = data.decode("utf-8", errors="ignore")
+        text = re.sub(r"(?is)<script.*?</script>|<style.*?</style>", " ", text)
+        text = re.sub(r"(?s)<[^>]+>", " ", text)
+        return re.sub(r"\s+", " ", html_lib.unescape(text)).strip()[:12000]
+    except Exception as e:
+        print("FETCH URL FAIL " + url + ": " + str(e), flush=True)
+        return ""
+
 def try_one_provider(client, model, messages, provider_name):
     print("AI TRY " + provider_name + " (" + model + ")", flush=True)
-    resp = client.chat.completions.create(model=model, messages=messages, temperature=0.2, max_tokens=700, timeout=15.0)
+    resp = client.chat.completions.create(model=model, messages=messages, temperature=0.2, max_tokens=1200, timeout=20.0)
     text = resp.choices[0].message.content.strip()
     print("AI OK via " + provider_name + " (" + model + ")", flush=True)
     return text
 
 def ask_ai(user_message, history_text=""):
     final_message = user_message
-    try:
-        if needs_search(user_message):
-            results = search_web(user_message)
-            if results:
-                final_message = results + "\nQuestion: " + user_message
-    except Exception as e:
-        print("Search injection error: " + str(e), flush=True)
+    urls = re.findall(r"https?://[^\s)]+", user_message)
+    low = user_message.lower()
+    if not urls and history_text and any(w in low for w in ["link", "document", "generate", "those", "that pdf", "download"]):
+        urls = re.findall(r"https?://[^\s)]+", history_text)
+        urls = list(reversed(urls))
+    link_content = ""
+    used_url = ""
+    for url in urls[:3]:
+        content = fetch_url_text(url)
+        if len(content.strip()) > 200:
+            link_content = content
+            used_url = url.rstrip(".,)")
+            break
+    if link_content:
+        final_message = "LINK CONTENT FROM " + used_url + ":\n" + link_content + "\n\nUser request: " + user_message + "\n\nGenerate the document/summary from the link content above in your own words. Include the official source link: " + used_url + "\nEnd with: Tap PDF or Word below to download this document."
+    else:
+        try:
+            if needs_search(user_message) or any(w in low for w in ["generate", "document", "link", "download"]):
+                results = search_web(user_message)
+                if results:
+                    final_message = results + "\nQuestion: " + user_message
+        except Exception as e:
+            print("Search injection error: " + str(e), flush=True)
     messages = [{"role": "system", "content": SYSTEM_PROMPT}]
     if history_text:
         messages.append({"role": "user", "content": "Previous conversation for context:\n" + history_text})
@@ -241,7 +283,7 @@ def fallback_history(phone_hash, limit=6):
         rows.reverse()
         text = ""
         for role, content in rows:
-            text += role.upper() + ": " + content[:500] + "\n"
+            text += role.upper() + ": " + content[:1500] + "\n"
         return text
     except Exception:
         return ""
