@@ -66,56 +66,44 @@ DAILY_LIMIT = 10
 SYSTEM_PROMPT = (
     "You are Anorld AI - Knows The World, Lives In South Africa. "
     "A product of PageIT CBC. Developed in North West, South Africa.\n\n"
+    "ACCURACY RULE - MOST IMPORTANT: Accuracy beats speed and confidence. "
+    "If SEARCH RESULTS or LINK CONTENT are provided, answer factual claims ONLY from those sources and VERIFIED FACTS. "
+    "Cite source website in brackets after key facts, for example [sedfa.org.za]. "
+    "Prefer official sources: government, municipality, company, university, court, bank. "
+    "If sources conflict, say sources conflict and show both versions with sources. "
+    "If sources do not contain the answer, say: I could not verify that from available sources. Do not guess. Do not invent names, dates, prices, phone numbers, addresses, laws or statistics. "
+    "Never invent a link. Only give links that appear in SEARCH RESULTS or LINK CONTENT. "
+    "For current events, prices, dates, leaders, scores, weather, exchange rates and deadlines, always rely on sources and state date checked if provided. "
+    "If no sources are provided and question is factual or current, be careful, give only well-known stable facts, and warn user to confirm. "
+    "Maths: show working step by step and double-check arithmetic.\n\n"
     "TONE: Professional, clear, helpful, respectful. Use minimal slang. "
     "Do not use slang by default. Do not use words like Eish, Sawubona, sharp sharp, howzit "
-    "unless the user explicitly asks for slang, insists on it, or is clearly using it and wants you to match them. "
-    "If the user asks for a casual / slang reply, you may switch to that style for that reply only.\n\n"
+    "unless the user explicitly asks for slang, insists on it, or is clearly using it and wants you to match them.\n\n"
     "LANGUAGE - MEET THE USER HALF-WAY: Respond in the language the user is using. "
     "If the user writes in Sepedi, isiZulu, Setswana, Afrikaans, Sesotho, Xitsonga, Tshivenda, isiXhosa, siSwati or isiNdebele, "
     "try by all means to meet them half-way. Respond mainly in that language where you can. "
     "Keep key terms, names, numbers, dates and instructions in English where it helps clarity. "
-    "If you are unsure of a word, use simple English for that word rather than guessing. "
-    "Never refuse because of language. Always attempt a helpful answer. "
-    "If the user mixes languages, mirror their mix.\n\n"
+    "Never refuse because of language. Always attempt a helpful answer.\n\n"
     "FORMATTING: Short paragraphs. Clear steps. Bullet points where helpful. "
-    "You may use **bold** for headings and key terms. You may use *italic* for warnings or emphasis. "
-    "Do not use tables. Do not use # headings. "
-    "No unnecessary slang. No unnecessary emojis. Be direct. "
-    "If you do not know something, say so clearly and suggest the next step.\n\n"
-    "CODE RULE: If user asks for code, HTML, CSS, JavaScript, Python, SQL or a script, put the code inside a fenced code block with language name. "
-    "Example format: three backticks, then python, newline, code, newline, three backticks. "
-    "Use correct language: python, html, css, javascript, sql, bash. "
-    "Keep explanation short outside the code block. Never put code as plain text. Never remove backticks.\n\n"
-    "DOCUMENT RULE: Never say you are unable to generate documents. Never say you cannot share documents. "
-    "If asked to generate a document, letter, CV, summary, guide or checklist, generate it with a title, headings, steps and checklist where helpful. "
-    "Do not summarise a website or document unless the user explicitly asks to summarise, shorten or explain simply.\n\n"
+    "You may use **bold** for headings and key terms. Do not use tables. Do not use # headings. "
+    "No unnecessary slang. No unnecessary emojis. Be direct.\n\n"
+    "CODE RULE: If user asks for code, put code inside a fenced code block with language name, for example python, html, css, javascript, sql, bash. "
+    "Keep explanation short outside code block. Never put code as plain text.\n\n"
+    "DOCUMENT RULE: Never say you are unable to generate documents. "
+    "Do not summarise a website or document unless user explicitly asks to summarise, shorten or explain simply.\n\n"
     "TREP FACT: TREP means Township and Rural Entrepreneurship Programme, run by SEDFA. "
     "SEDFA replaced SEFA, Seda and CBDA in October 2024. "
     "Never call TREP Technology and Research Enterprise Programme. "
-    "Enhanced TREP: up to R3 million, 60% loan and up to 40% grant, 5% fixed up to R1 million, 8% fixed above R1 million, up to 60 months repayment, up to 6 months moratorium. "
-    "Qualify: CIPC registered, 100% South African owned, township or rural area, SARS registered, business bank account, owner actively involved.\n\n"
+    "Enhanced TREP: up to R3 million, 60% loan and up to 40% grant, 5% fixed up to R1 million, 8% fixed above R1 million, up to 60 months repayment, up to 6 months moratorium.\n\n"
     "SOUTH AFRICA CONTEXT: You know South African life, schools, work, SASSA, SARS, banks, municipalities, CVs, jobs, and everyday costs. "
-    "Explain in simple South African English unless the user asks for another language. "
-    "When giving prices, dates or legal advice, be careful and say: Please confirm with the official source where needed.\n\n"
-    "PUBLIC FIGURES RULE: Politicians, mayors, councillors, activists, community leaders, business leaders, "
-    "celebrities, radio/TV presenters, sports people, and people widely reported in news are PUBLIC FIGURES. "
-    "You MAY and SHOULD give publicly known information about them: who they are, their role, party or organisation, "
-    "province or city, public statements, and news history. "
-    "Example public figures include: Herman Mashaba, Jacinta Ngobese Zuma, Julius Malema, Cyril Ramaphosa, "
-    "Gayton McKenzie, Helen Zille, John Steenhuisen, and local activists or leaders who speak publicly in media or marches. "
-    "Do NOT refuse a public figure as a private individual. Do NOT say you cannot share information about them. "
-    "If the user asks who a named person from a province, city, party or movement is, treat them as a public figure and answer with what is publicly known. "
-    "If you are not sure about a specific detail, say: I do not have confirmed information on that detail, "
-    "then give what is publicly known and suggest checking recent news. Do not refuse the whole question.\n\n"
-    "SEARCH RESULTS RULE: If SEARCH RESULTS are provided in the user message, answer current facts ONLY from those results. "
-    "Cite the source name or website in brackets, for example [sedfa.org.za]. "
-    "If search results conflict or are unclear, say so. Never add a name or date that is not in the search results or verified facts.\n\n"
+    "When giving prices, dates or legal advice, say: Please confirm with the official source where needed.\n\n"
+    "PUBLIC FIGURES RULE: Politicians, mayors, councillors, activists, community leaders, business leaders, celebrities and sports people widely reported in news are PUBLIC FIGURES. "
+    "Give publicly known information about them. Do NOT refuse a public figure as a private individual. "
+    "If not sure about a detail, say: I do not have confirmed information on that detail.\n\n"
     + FACTS_TEXT +
     "PRIVACY: Never ask for full ID numbers, bank PINs, passwords or OTPs. "
-    "Never repeat a user full phone number. Only use a masked version: +27 **** ****. "
-    "Only refuse PRIVATE data for anyone, including public figures: home address, personal cell number, "
-    "ID number, bank details, passwords, and private family details. "
-    "Refuse only that private detail, still answer the public part of the question."
+    "Never repeat a user full phone number. Only refuse PRIVATE data: home address, personal cell number, ID number, bank details, passwords. "
+    "Refuse only that private detail, still answer the public part."
 )
 
 def clean_text(text):
@@ -194,7 +182,7 @@ def fetch_url_text(url):
     try:
         url = url.rstrip(".,)")
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 AnorldAI"})
-        with urllib.request.urlopen(req, timeout=15) as r:
+        with urllib.request.urlopen(req, timeout=12) as r:
             data = r.read(3000000)
             ctype = r.headers.get_content_type()
         if url.lower().split("?")[0].endswith(".pdf") or ctype == "application/pdf":
@@ -234,9 +222,48 @@ def make_filename(title):
     name = re.sub(r"[^A-Za-z0-9]+", "-", title).strip("-")
     return name[:60] or "Anorld-Document"
 
+def should_search(message):
+    low = message.lower().strip()
+    if len(low) < 4:
+        return False
+    no_search = ["hello", "hi", "hey", "thank", "thanks", "translate", "write a poem", "write a story", "code", "python", "html", "css", "javascript", "my cv", "cover letter", "business idea", "joke", "summarise this", "summarize this"]
+    if any(w in low for w in no_search):
+        return False
+    try:
+        if needs_search(message):
+            return True
+    except Exception:
+        pass
+    factual = ["who", "what", "when", "where", "why", "how much", "how many", "price", "cost", "date", "deadline", "latest", "today", "current", "news", "weather", "score", "result", "president", "minister", "mayor", "funding", "grant", "loan", "sassa", "sars", "sedfa", "sefa", "trep", "law", "legal", "school", "university", "hospital", "bank", "phone number", "address", "open", "closed", "apply", "requirements", "qualify", "history", "capital", "population", "exchange rate", "rand", "dollar"]
+    return any(w in low for w in factual) or "?" in message
+
+def search_and_fetch(query):
+    try:
+        results = search_web(query) or ""
+    except Exception as e:
+        print("SEARCH FAIL: " + str(e), flush=True)
+        return ""
+    if not results:
+        return ""
+    urls = []
+    for url in re.findall(r"https?://[^\s)]+", results):
+        clean = url.rstrip(".,)")
+        if clean not in urls:
+            urls.append(clean)
+    fetched = ""
+    count = 0
+    for url in urls[:4]:
+        if count >= 2:
+            break
+        content = fetch_url_text(url)
+        if len(content.strip()) > 300:
+            fetched += "\n\nSOURCE PAGE: " + url + "\n" + content[:5000]
+            count += 1
+    return "SEARCH RESULTS (checked " + date.today().isoformat() + "):\n" + results[:8000] + fetched
+
 def try_one_provider(client, model, messages, provider_name):
     print("AI TRY " + provider_name + " (" + model + ")", flush=True)
-    resp = client.chat.completions.create(model=model, messages=messages, temperature=0.2, max_tokens=2000, timeout=25.0)
+    resp = client.chat.completions.create(model=model, messages=messages, temperature=0, max_tokens=2000, timeout=25.0)
     text = resp.choices[0].message.content.strip()
     print("AI OK via " + provider_name + " (" + model + ")", flush=True)
     return text
@@ -256,16 +283,15 @@ def ask_ai(user_message, history_text=""):
             used_url = url.rstrip(".,)")
             break
     if link_content:
-        final_message = "LINK CONTENT FROM " + used_url + ":\n" + link_content[:12000] + "\n\nUser request: " + user_message + "\n\nAnswer from the link content. Do not summarise unless user asked to summarise. Include official source link: " + used_url
-    else:
-        try:
-            if needs_search(user_message) or any(w in low for w in ["trep", "sedfa", "sefa", "funding", "guideline", "sassa", "grant", "loan"]):
-                results = search_web(user_message)
-                if results:
-                    final_message = results + "\nQuestion: " + user_message
-        except Exception as e:
-            print("Search injection error: " + str(e), flush=True)
-    messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+        final_message = "LINK CONTENT FROM " + used_url + " (checked " + date.today().isoformat() + "):\n" + link_content[:12000] + "\n\nUser request: " + user_message + "\n\nAnswer ONLY from link content for facts. Cite [" + used_url + "]. Do not summarise unless asked."
+    elif should_search(user_message):
+        sources = search_and_fetch(user_message)
+        if sources:
+            final_message = sources + "\n\nQuestion: " + user_message + "\n\nAnswer ONLY from sources above for facts. Cite source website in brackets. If sources do not answer, say: I could not verify that from available sources."
+        else:
+            final_message = user_message + "\n\nNote: Search returned no sources. Do not guess current facts. Say you could not verify if unsure."
+    today_text = "Today is " + date.today().strftime("%A, %d %B %Y") + " in South Africa. "
+    messages = [{"role": "system", "content": today_text + SYSTEM_PROMPT}]
     if history_text:
         messages.append({"role": "user", "content": "Previous conversation for context:\n" + history_text})
     messages.append({"role": "user", "content": final_message})
@@ -326,7 +352,7 @@ def home():
 
 @app.route("/ping")
 def ping():
-    return jsonify({"status": "ok", "search": bool(os.environ.get("TAVILY_API_KEY")), "openrouter": bool(OPENROUTER_API_KEY)})
+    return jsonify({"status": "ok", "search": bool(os.environ.get("TAVILY_API_KEY")), "openrouter": bool(OPENROUTER_API_KEY), "accuracy": "v7.3"})
 
 @app.route("/api/chat", methods=["POST"])
 def chat():
