@@ -42,15 +42,18 @@ def make_client(api_key, base_url=None):
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
 GROQ_API_KEY = os.environ.get("GROQ_API_KEY")
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY")
+OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY")
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 GROQ_MODEL = os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b")
 OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
+OPENROUTER_MODEL = os.environ.get("OPENROUTER_MODEL", "openrouter/free")
 
 gemini_client = make_client(GEMINI_API_KEY, base_url="https://generativelanguage.googleapis.com/v1beta/openai/")
 groq_client = make_client(GROQ_API_KEY, base_url="https://api.groq.com/openai/v1")
 openai_client = make_client(OPENAI_API_KEY)
+openrouter_client = make_client(OPENROUTER_API_KEY, base_url="https://openrouter.ai/api/v1")
 
-print("AI Providers - Groq: " + ("ON" if groq_client else "OFF") + " (" + GROQ_MODEL + ") | OpenAI: " + ("ON" if openai_client else "OFF") + " (" + OPENAI_MODEL + ") | Gemini: " + ("ON" if gemini_client else "OFF") + " (" + GEMINI_MODEL + ")", flush=True)
+print("AI Providers - Groq: " + ("ON" if groq_client else "OFF") + " (" + GROQ_MODEL + ") | OpenAI: " + ("ON" if openai_client else "OFF") + " (" + OPENAI_MODEL + ") | Gemini: " + ("ON" if gemini_client else "OFF") + " (" + GEMINI_MODEL + ") | OpenRouter: " + ("ON" if openrouter_client else "OFF") + " (" + OPENROUTER_MODEL + ")", flush=True)
 print("Search: " + ("ON Tavily" if os.environ.get("TAVILY_API_KEY") else "OFF - no TAVILY_API_KEY, facts.py fallback"), flush=True)
 
 app = Flask(__name__)
@@ -160,7 +163,6 @@ def save_chat(phone_hash, role, content):
         pass
 
 def delete_all_data(phone_hash):
-    # Delete chats/feedback only. Keep usage so DELETE ME cannot farm free questions.
     conn = get_db()
     conn.execute("DELETE FROM chats WHERE phone_hash=?", (phone_hash,))
     conn.execute("DELETE FROM feedback WHERE phone_hash=?", (phone_hash,))
@@ -193,7 +195,7 @@ def ask_ai(user_message, history_text=""):
     if history_text:
         messages.append({"role": "user", "content": "Previous conversation for context:\n" + history_text})
     messages.append({"role": "user", "content": final_message})
-    providers = [(groq_client, GROQ_MODEL, "Groq"), (openai_client, OPENAI_MODEL, "OpenAI"), (gemini_client, GEMINI_MODEL, "Gemini")]
+    providers = [(groq_client, GROQ_MODEL, "Groq"), (openai_client, OPENAI_MODEL, "OpenAI"), (gemini_client, GEMINI_MODEL, "Gemini"), (openrouter_client, OPENROUTER_MODEL, "OpenRouter")]
     for client, model, name in providers:
         if not client:
             print("AI SKIP " + name + " - no API key", flush=True)
@@ -250,7 +252,7 @@ def home():
 
 @app.route("/ping")
 def ping():
-    return jsonify({"status": "ok", "search": bool(os.environ.get("TAVILY_API_KEY"))})
+    return jsonify({"status": "ok", "search": bool(os.environ.get("TAVILY_API_KEY")), "openrouter": bool(OPENROUTER_API_KEY)})
 
 @app.route("/api/chat", methods=["POST"])
 def chat():
@@ -279,12 +281,9 @@ def chat():
         reply = "Thank you for your interest in upgrading.\n\nPaid plans are coming soon. For now, you are on the **FREE** plan with 10 questions per day.\n\nYour daily limit resets at midnight."
         return jsonify({"reply": reply, "left": get_left(phone_hash)})
     if low in ["usage", "my usage", "left", "how many left"]:
-        try:
-            from pricing import get_usage_text
-            reply = get_usage_text({"phone": phone, "plan": "ZERO"})
-        except Exception:
-            reply = "**Plan: ZERO - FREE**\nYour ID: " + mask_phone(phone) + "\nQuestions left today: " + str(get_left(phone_hash)) + " / 10"
-        return jsonify({"reply": reply, "left": get_left(phone_hash)})
+        left = get_left(phone_hash)
+        reply = "**Plan: ZERO - FREE**\nYour ID: " + mask_phone(phone) + "\nQuestions left today: " + str(left) + " / 10\n\nType **MENU** for plans. Type **DELETE ME** to delete your data."
+        return jsonify({"reply": reply, "left": left})
     left = get_left(phone_hash)
     if left <= 0:
         return jsonify({"reply": "You have used your 10 free questions for today.\n\nYour limit resets at midnight. Type **MENU** to upgrade to PRO R25 for 50 questions per month.", "left": 0})
@@ -296,6 +295,12 @@ def chat():
         use_one(phone_hash)
         left = get_left(phone_hash)
     return jsonify({"reply": reply, "left": left})
+
+@app.route("/api/usage", methods=["POST"])
+def api_usage():
+    data = request.get_json(force=True, silent=True) or {}
+    phone_hash = hash_phone(data.get("phone") or "guest")
+    return jsonify({"left": get_left(phone_hash), "limit": DAILY_LIMIT})
 
 @app.route("/api/feedback", methods=["POST"])
 def feedback():
