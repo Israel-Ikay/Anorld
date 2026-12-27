@@ -2,6 +2,8 @@ import os
 import hashlib
 import re
 import sqlite3
+import base64
+import mimetypes
 import urllib.request
 import html as html_lib
 from datetime import datetime, date
@@ -336,6 +338,39 @@ def transcribe_voice(audio_file, filename="voice.webm"):
             print("VOICE FAIL OpenAI: " + str(e), flush=True)
     return ""
 
+def describe_image(image_bytes, filename, prompt):
+    mime = mimetypes.guess_type(filename)[0] or "image/jpeg"
+    if mime not in ["image/jpeg", "image/png", "image/webp"]:
+        mime = "image/jpeg"
+    b64 = base64.b64encode(image_bytes).decode("utf-8")
+    data_url = "data:" + mime + ";base64," + b64
+    text_prompt = (
+        "Describe this photo in detail and answer the user request. "
+        "Explain in simple South African English unless user used another language. "
+        "Accuracy rule: only say what is visible in the photo. Do not invent names, places, prices or text you cannot read clearly. "
+        "If text in photo is unclear, say unclear.\n\nUser request: " + prompt
+    )
+    messages = [{"role": "user", "content": [
+        {"type": "text", "text": text_prompt},
+        {"type": "image_url", "image_url": {"url": data_url}},
+    ]}]
+    providers = [(gemini_client, GEMINI_MODEL, "Gemini Vision"), (openai_client, OPENAI_MODEL, "OpenAI Vision")]
+    for client, model, name in providers:
+        if not client:
+            print("VISION SKIP " + name + " - no API key", flush=True)
+            continue
+        try:
+            print("VISION TRY " + name + " (" + model + ")", flush=True)
+            resp = client.chat.completions.create(model=model, messages=messages, temperature=0, max_tokens=1500, timeout=30.0)
+            text = resp.choices[0].message.content.strip()
+            if text:
+                print("VISION OK via " + name, flush=True)
+                return text
+        except Exception as e:
+            print("VISION FAIL " + name + " (" + model + "): " + str(e), flush=True)
+            continue
+    return ""
+
 def fallback_history(phone_hash, limit=6):
     try:
         conn = get_db()
@@ -355,7 +390,7 @@ def home():
 
 @app.route("/ping")
 def ping():
-    return jsonify({"status": "ok", "search": bool(os.environ.get("TAVILY_API_KEY")), "openrouter": bool(OPENROUTER_API_KEY), "version": "v7.4"})
+    return jsonify({"status": "ok", "search": bool(os.environ.get("TAVILY_API_KEY")), "openrouter": bool(OPENROUTER_API_KEY), "version": "v7.5"})
 
 @app.route("/api/chat", methods=["POST"])
 def chat():
@@ -483,7 +518,18 @@ def upload():
         elif filename.endswith(".txt") or filename.endswith(".csv"):
             text = f.read().decode("utf-8", errors="ignore")
         elif filename.endswith((".jpg", ".jpeg", ".png", ".webp")):
-            text = "[Image uploaded - describe what you see and help the user with it]"
+            image_bytes = f.read()
+            if len(image_bytes) == 0:
+                return jsonify({"error": "That image is empty. Please upload it again."})
+            if len(image_bytes) > 10 * 1024 * 1024:
+                return jsonify({"error": "Image is too big. Max 10 MB."})
+            reply = describe_image(image_bytes, f.filename, prompt)
+            if not reply:
+                return jsonify({"error": "I could not read that photo right now. Your question was not used up. Please try again, or type what is in the photo."})
+            save_chat(phone_hash, "user", "[Photo: " + f.filename + "] " + prompt)
+            save_chat(phone_hash, "assistant", reply)
+            use_one(phone_hash)
+            return jsonify({"reply": reply, "left": get_left(phone_hash)})
         elif filename.endswith(".pptx"):
             from pptx import Presentation
             prs = Presentation(f)
