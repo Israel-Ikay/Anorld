@@ -48,6 +48,12 @@ header{background:var(--grad);padding:12px 14px;position:sticky;top:0;z-index:30
 .msg.ai strong{color:#0E7CC4}
 .msg code{background:#EAF6FD;color:#0E7CC4;padding:2px 5px;border-radius:6px}
 .filebubble{background:#EAF6FD!important;color:#0E7CC4!important;border:2px solid #0E7CC4}
+.doccard{background:#EAF6FD;border:2px solid #0E7CC4;border-radius:14px;padding:14px;display:flex;gap:12px;align-items:center;cursor:pointer}
+.docicon{font-size:34px}
+.doctitle{font-weight:900;color:#0E7CC4;word-break:break-word}
+.docsub{font-size:12px;color:#5B7A8D}
+.docbtns{display:flex;gap:8px;margin-top:10px}
+.docbtns button{flex:1;padding:11px;border:none;border-radius:10px;background:var(--grad);color:#fff;font-weight:bold;cursor:pointer}
 .msg-actions{display:flex;gap:6px;margin-top:10px;flex-wrap:nowrap}
 .msg-actions button{width:36px;height:36px;flex:0 0 36px;border:1px solid #D7EAF6;background:#fff;border-radius:50%;cursor:pointer;color:#5B7A8D;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.08);padding:0}
 .msg-actions button svg{width:18px;height:18px}
@@ -143,7 +149,7 @@ async function refreshLeft(){try{const r=await fetch('/api/usage',{method:'POST'
 function quickSend(text){toggleDrawer(false);document.getElementById('msgInput').value=text;if(text.endsWith(': ')){document.getElementById('msgInput').focus();return;}sendChat();}
 function saveHistory(){try{localStorage.setItem(HISTORY_KEY,JSON.stringify(chatHistory.slice(-100)));}catch(e){}}
 function loadHistory(){try{chatHistory=JSON.parse(localStorage.getItem(HISTORY_KEY)||'[]')||[];}catch(e){chatHistory=[];}}
-function renderHistory(){document.getElementById('chat').innerHTML='';chatHistory.forEach(m=>renderMsg(m.text,m.who,false));window.scrollTo(0,document.body.scrollHeight);}
+function renderHistory(){document.getElementById('chat').innerHTML='';chatHistory.forEach(m=>{if(m.doc)renderDoc(m.doc,false);else renderMsg(m.text,m.who,false);});window.scrollTo(0,document.body.scrollHeight);}
 function maskPhone(p){if(!p)return'Guest';if(p.startsWith('guest-'))return'Guest **** ****';const c=p.replace(/[^0-9+]/g,'');return c.length>=3?c.slice(0,3)+' **** ****':'+27 **** ****';}
 function isValidSA(d){return /^27[6-8][0-9]{8}$/.test(d);}
 function onPhoneInput(){
@@ -202,6 +208,18 @@ function renderMsg(text,who,isFile=false){
   }
   d.appendChild(actions);document.getElementById('chat').appendChild(d);window.scrollTo(0,document.body.scrollHeight);return d;
 }
+function downloadDocText(kind,text,title,filename){fetch('/api/download-'+kind,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:text,title:title})}).then(r=>r.blob()).then(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=(filename||'Anorld-Document')+'.'+kind;a.click();});}
+function renderDoc(doc,save=true){
+  const d=document.createElement('div');d.className='msg ai';
+  d.innerHTML='<div class="doccard"><div class="docicon">📄</div><div><div class="doctitle"></div><div class="docsub">Tap to download document</div></div></div><div class="docbtns"><button type="button">Download PDF</button><button type="button">Download Word</button></div>';
+  d.querySelector('.doctitle').textContent=doc.filename+'.pdf';
+  const btns=d.querySelectorAll('button');
+  btns[0].onclick=()=>downloadDocText('pdf',doc.text,doc.title,doc.filename);
+  btns[1].onclick=()=>downloadDocText('docx',doc.text,doc.title,doc.filename);
+  d.querySelector('.doccard').onclick=()=>downloadDocText('pdf',doc.text,doc.title,doc.filename);
+  document.getElementById('chat').appendChild(d);window.scrollTo(0,document.body.scrollHeight);
+  if(save){chatHistory.push({who:'ai',text:'[Document: '+doc.filename+'.pdf]',doc:doc});saveHistory();}
+}
 function addMsg(text,who,isFile=false){chatHistory.push({who:who,text:text});saveHistory();return renderMsg(text,who,isFile);}
 function sendFeedback(fb,btn,answer){fetch('/api/feedback',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:phone,question:lastQ,answer:answer||lastA,feedback:fb})});const old=btn.innerHTML;btn.innerHTML=ICONS.check;btn.style.background='#0E7CC4';btn.style.color='#fff';setTimeout(()=>{btn.innerHTML=old;btn.style.background='#fff';btn.style.color='';},1500);}
 function downloadDoc(kind){fetch('/api/download-'+kind,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:lastA,title:lastQ||'Anorld Document'})}).then(r=>r.blob()).then(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='Anorld-Document.'+kind;a.click();});}
@@ -214,7 +232,9 @@ async function sendChat(){
     const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),90000);
     const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:text,phone:phone}),signal:controller.signal});
     clearTimeout(timeout);wake.style.display='none';
-    const d=await r.json();lastA=d.reply||d.error||'No reply';addMsg(lastA,'ai');
+    const d=await r.json();lastA=d.reply||d.error||'No reply';
+    if(d.is_document&&d.document_text){renderDoc({title:d.document_title||'Anorld Document',filename:d.document_filename||'Anorld-Document',text:d.document_text});}
+    else{addMsg(lastA,'ai');}
     if(d.left!==undefined)setLeft(d.left);
   }catch(e){wake.style.display='none';addMsg('Connection timed out. Please tap send again - your question was not used up.','ai');}
 }
