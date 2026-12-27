@@ -83,10 +83,8 @@ SYSTEM_PROMPT = (
     "No unnecessary slang. No unnecessary emojis. Be direct. "
     "If you do not know something, say so clearly and suggest the next step.\n\n"
     "DOCUMENT RULE: Never say you are unable to generate documents. Never say you cannot share documents. "
-    "If asked to generate a document, letter, CV, summary, guide or checklist, generate it in your reply with a title, headings, steps and checklist where helpful. "
-    "If LINK CONTENT or SEARCH RESULTS are provided, generate the document from that content in your own words, do not copy long text word-for-word, and include the official source link. "
-    "End every generated document with: Tap PDF or Word below to download this document. "
-    "If a link could not be opened, still generate the best document you can from search results or known facts, give the official link, and say: Please confirm details on the official link.\n\n"
+    "If asked to generate a document, letter, CV, summary, guide or checklist, generate it with a title, headings, steps and checklist where helpful. "
+    "Do not summarise a website or document unless the user explicitly asks to summarise, shorten or explain simply.\n\n"
     "SOUTH AFRICA CONTEXT: You know South African life, schools, work, SASSA, SARS, banks, municipalities, CVs, jobs, and everyday costs. "
     "Explain in simple South African English unless the user asks for another language. "
     "When giving prices, dates or legal advice, be careful and say: Please confirm with the official source where needed.\n\n"
@@ -192,14 +190,35 @@ def fetch_url_text(url):
         if url.lower().split("?")[0].endswith(".pdf") or ctype == "application/pdf":
             import fitz
             doc = fitz.open(stream=data, filetype="pdf")
-            return "\n".join([p.get_text() for p in doc])[:12000]
+            return "\n".join([p.get_text() for p in doc])[:30000]
         text = data.decode("utf-8", errors="ignore")
-        text = re.sub(r"(?is)<script.*?</script>|<style.*?</style>", " ", text)
+        text = re.sub(r"(?is)<script.*?</script>|<style.*?</style>|<nav.*?</nav>|<footer.*?</footer>|<header.*?</header>", " ", text)
+        text = re.sub(r"(?i)</(p|div|li|h1|h2|h3|h4|tr)>", "\n", text)
+        text = re.sub(r"(?i)<br\s*/?>", "\n", text)
         text = re.sub(r"(?s)<[^>]+>", " ", text)
-        return re.sub(r"\s+", " ", html_lib.unescape(text)).strip()[:12000]
+        text = html_lib.unescape(text)
+        text = re.sub(r"[ \t]+", " ", text)
+        text = re.sub(r"\n\s*\n+", "\n\n", text)
+        return text.strip()[:30000]
     except Exception as e:
         print("FETCH URL FAIL " + url + ": " + str(e), flush=True)
         return ""
+
+def is_document_request(message):
+    low = message.lower()
+    return any(w in low for w in ["generate", "document", "download", "pdf", "word doc"]) and any(w in low for w in ["document", "pdf", "download", "link", "guideline", "form", "generate"])
+
+def make_doc_title(message, url=""):
+    text = re.sub(r"https?://\S+", "", message)
+    text = re.sub(r"(?i)\b(please|generate|create|make|download|document|from|those|that|this|links?|website|pdf)\b", " ", text)
+    text = re.sub(r"\s+", " ", text).strip(" .,-")
+    if len(text) < 4:
+        text = "Anorld Document"
+    return text[:80].title()
+
+def make_filename(title):
+    name = re.sub(r"[^A-Za-z0-9]+", "-", title).strip("-")
+    return name[:60] or "Anorld-Document"
 
 def try_one_provider(client, model, messages, provider_name):
     print("AI TRY " + provider_name + " (" + model + ")", flush=True)
@@ -213,8 +232,7 @@ def ask_ai(user_message, history_text=""):
     urls = re.findall(r"https?://[^\s)]+", user_message)
     low = user_message.lower()
     if not urls and history_text and any(w in low for w in ["link", "document", "generate", "those", "that pdf", "download"]):
-        urls = re.findall(r"https?://[^\s)]+", history_text)
-        urls = list(reversed(urls))
+        urls = list(reversed(re.findall(r"https?://[^\s)]+", history_text)))
     link_content = ""
     used_url = ""
     for url in urls[:3]:
@@ -224,10 +242,10 @@ def ask_ai(user_message, history_text=""):
             used_url = url.rstrip(".,)")
             break
     if link_content:
-        final_message = "LINK CONTENT FROM " + used_url + ":\n" + link_content + "\n\nUser request: " + user_message + "\n\nGenerate the document/summary from the link content above in your own words. Include the official source link: " + used_url + "\nEnd with: Tap PDF or Word below to download this document."
+        final_message = "LINK CONTENT FROM " + used_url + ":\n" + link_content[:12000] + "\n\nUser request: " + user_message + "\n\nAnswer from the link content. Do not summarise unless user asked to summarise. Include official source link: " + used_url
     else:
         try:
-            if needs_search(user_message) or any(w in low for w in ["generate", "document", "link", "download"]):
+            if needs_search(user_message):
                 results = search_web(user_message)
                 if results:
                     final_message = results + "\nQuestion: " + user_message
@@ -326,6 +344,44 @@ def chat():
         left = get_left(phone_hash)
         reply = "**Plan: ZERO - FREE**\nYour ID: " + mask_phone(phone) + "\nQuestions left today: " + str(left) + " / 10\n\nType **MENU** for plans. Type **DELETE ME** to delete your data."
         return jsonify({"reply": reply, "left": left})
+    if is_document_request(message):
+        left = get_left(phone_hash)
+        if left <= 0:
+            return jsonify({"reply": "You have used your 10 free questions for today.\n\nYour limit resets at midnight. Type **MENU** to upgrade to PRO R25 for 50 questions per month.", "left": 0})
+        history = fallback_history(phone_hash)
+        urls = re.findall(r"https?://[^\s)]+", message)
+        if not urls:
+            urls = list(reversed(re.findall(r"https?://[^\s)]+", history)))
+        if not urls:
+            try:
+                results = search_web(message)
+                urls = re.findall(r"https?://[^\s)]+", results or "")
+            except Exception:
+                urls = []
+        exact_text = ""
+        used_url = ""
+        for url in urls[:5]:
+            content = fetch_url_text(url)
+            if len(content.strip()) > 300:
+                exact_text = content.strip()
+                used_url = url.rstrip(".,)")
+                break
+        summary_asked = any(w in low for w in ["summarise", "summarize", "summary", "short version", "explain simply", "explain simple"])
+        title = make_doc_title(message, used_url)
+        if exact_text and not summary_asked:
+            doc_text = exact_text + "\n\nSource: " + used_url
+        elif exact_text and summary_asked:
+            doc_text = ask_ai("Summarise this document clearly with title, headings and checklist. Source: " + used_url + "\n\n" + exact_text[:12000], "")
+            if "Connection timed out" in doc_text:
+                return jsonify({"reply": doc_text, "left": left})
+        else:
+            doc_text = ask_ai(message + "\n\nGenerate a full document with title, headings, steps and checklist. Do not refuse.", history)
+            if "Connection timed out" in doc_text:
+                return jsonify({"reply": doc_text, "left": left})
+        save_chat(phone_hash, "user", message)
+        save_chat(phone_hash, "assistant", "[Document: " + make_filename(title) + ".pdf] " + (used_url or ""))
+        use_one(phone_hash)
+        return jsonify({"reply": "Document ready", "is_document": True, "document_title": title, "document_filename": make_filename(title), "document_text": doc_text, "left": get_left(phone_hash)})
     left = get_left(phone_hash)
     if left <= 0:
         return jsonify({"reply": "You have used your 10 free questions for today.\n\nYour limit resets at midnight. Type **MENU** to upgrade to PRO R25 for 50 questions per month.", "left": 0})
@@ -434,11 +490,13 @@ def download_pdf():
     try:
         from fpdf import FPDF
         pdf = FPDF()
+        pdf.set_auto_page_break(auto=True, margin=15)
         pdf.add_page()
         pdf.set_font("Arial", "B", 16)
         pdf.cell(0, 10, "ANORLD AI", ln=True, align="C")
         pdf.set_font("Arial", "", 11)
-        pdf.multi_cell(0, 7, "Title: " + title + "\n\n" + text + "\n\n---\nCopied from Anorld AI - Knows The World, Lives In South Africa\nA product of PageIT CBC")
+        safe_text = (title + "\n\n" + text).encode("latin-1", "replace").decode("latin-1")
+        pdf.multi_cell(0, 7, safe_text + "\n\n---\nCopied from Anorld AI - Knows The World, Lives In South Africa\nA product of PageIT CBC")
         buf = BytesIO()
         pdf.output(buf)
         buf.seek(0)
@@ -457,7 +515,9 @@ def download_docx():
         doc = docx.Document()
         doc.add_heading("ANORLD AI", 0)
         doc.add_heading(title, level=1)
-        doc.add_paragraph(text)
+        for para in text.split("\n"):
+            if para.strip():
+                doc.add_paragraph(para)
         doc.add_paragraph("---")
         doc.add_paragraph("Copied from Anorld AI - Knows The World, Lives In South Africa | A product of PageIT CBC")
         buf = BytesIO()
