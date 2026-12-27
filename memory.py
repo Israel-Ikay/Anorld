@@ -1,181 +1,74 @@
-import sqlite3, datetime, json, os, hashlib
-DB = "anorld_memory.db"
-USAGE_FILE = "anorld_usage.json"
+# Anorld AI - Verified Facts
+# A product of PageIT CBC
+# Update this file when leaders change. Do NOT guess.
+# Last updated: December 2026
 
-def _hash_phone(phone):
-    if not phone:
-        return "guest"
-    return hashlib.sha256(str(phone).strip().replace(" ", "").encode()).hexdigest()
+FACTS_TEXT = (
+    "VERIFIED FACTS OVERRIDE RULE: The VERIFIED LOCAL FACTS below override your training memory AND override previous conversation. "
+    "If previous conversation said something different, that previous answer was wrong, correct it clearly and apologise for the confusion. "
+    "Never deny a verified fact below. Never invent another name for an office listed below. "
+    "For Rustenburg mayor, the only correct current answer is Thabang David Rampou. "
+    "For Zeerust / Ramotshere Moiloa mayor, the only correct current answer is Tshepiso Legae.\n\n"
 
-def init_memory():
-    conn = sqlite3.connect(DB)
-    c = conn.cursor()
-    c.execute("""CREATE TABLE IF NOT EXISTS users (
-        phone TEXT PRIMARY KEY,
-        name TEXT,
-        province TEXT,
-        language TEXT DEFAULT 'English',
-        plan TEXT DEFAULT 'ZERO',
-        plan_expires TEXT,
-        questions_today INTEGER DEFAULT 0,
-        code_today INTEGER DEFAULT 0,
-        questions_this_month INTEGER DEFAULT 0,
-        last_reset TEXT,
-        last_month_reset TEXT,
-        last_seen TEXT,
-        created_at TEXT
-    )""")
-    c.execute("""CREATE TABLE IF NOT EXISTS chats (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        phone TEXT, role TEXT, message TEXT, timestamp TEXT
-    )""")
-    c.execute("""CREATE TABLE IF NOT EXISTS codes (
-        code TEXT PRIMARY KEY, plan TEXT, used_by TEXT, created_at TEXT
-    )""")
-    try:
-        c.execute("ALTER TABLE users ADD COLUMN questions_this_month INTEGER DEFAULT 0")
-    except:
-        pass
-    try:
-        c.execute("ALTER TABLE users ADD COLUMN last_month_reset TEXT")
-    except:
-        pass
-    try:
-        c.execute("ALTER TABLE users ADD COLUMN code_today INTEGER DEFAULT 0")
-    except:
-        pass
-    conn.commit()
-    conn.close()
+    "CURRENT OFFICE HOLDERS - DO NOT INVENT: Mayors, premiers, ministers, councillors and other office holders change after elections. "
+    "Never invent a name, party, or date they assumed office. "
+    "If you are not certain who currently holds a local office and it is not listed below, say: I do not have confirmed current information on that office holder, please confirm on the official municipality website. "
+    "Do not guess a name to fill the answer.\n\n"
 
-def get_user(phone):
-    conn = sqlite3.connect(DB)
-    c = conn.cursor()
-    c.execute("SELECT * FROM users WHERE phone=?", (phone,))
-    row = c.fetchone()
-    conn.close()
-    if not row:
-        return None
-    cols = ["phone", "name", "province", "language", "plan", "plan_expires", "questions_today", "code_today", "questions_this_month", "last_reset", "last_month_reset", "last_seen", "created_at"]
-    user = {}
-    for i, col in enumerate(cols):
-        if i < len(row):
-            user[col] = row[i]
-    user["plan"] = user.get("plan") or "ZERO"
-    user["questions_today"] = user.get("questions_today") or 0
-    user["code_today"] = user.get("code_today") or 0
-    user["questions_this_month"] = user.get("questions_this_month") or 0
-    user["phone"] = phone
-    return user
+    "VERIFIED LOCAL FACTS - DECEMBER 2026:\n"
+    "- Rustenburg Local Municipality, North West: Executive Mayor is Cllr Thabang David Rampou (ANC), elected 24 November 2026. "
+    "Previous mayor was Shiela Mabale-Huma. Before her was Mpho Khunou. "
+    "Dr Lindiwe Ngcobo was never Rustenburg mayor. Dr Kgomotso Mokgosi is not Rustenburg mayor.\n"
+    "- Ramotshere Moiloa Local Municipality, Zeerust, North West: Mayor is Cllr Tshepiso Legae (ANC), elected November 2026. "
+    "Previous mayor was Dinah Pitso, also spelled Dina Pitso. Moji Peter Pilane is not current mayor, he was mayor in 2011 era. "
+    "Zeerust is the seat of Ramotshere Moiloa Local Municipality.\n"
+    "- Jacinta MaNgobese Zuma, Jacinta Ngobese Zuma, and Jacinta Ngobese-Zuma are the same public figure. "
+    "Founder and leader of March and March movement, former Vuma FM radio presenter, from KwaMashu, KwaZulu-Natal, born 6 July 1986.\n"
+    "- Herman Mashaba is leader of ActionSA and former Executive Mayor of Johannesburg. He is not a current mayor.\n\n"
 
-def save_user(phone, name=None, province=None, language=None, plan=None, plan_expires=None):
-    today = datetime.datetime.now().strftime("%Y-%m-%d")
-    month = datetime.datetime.now().strftime("%Y-%m")
-    conn = sqlite3.connect(DB)
-    c = conn.cursor()
-    c.execute("INSERT OR IGNORE INTO users (phone, created_at, last_reset, last_month_reset) VALUES (?, ?, ?, ?)", (phone, str(datetime.datetime.now()), today, month))
-    if name:
-        c.execute("UPDATE users SET name=? WHERE phone=?", (name, phone))
-    if province:
-        c.execute("UPDATE users SET province=? WHERE phone=?", (province, phone))
-    if language:
-        c.execute("UPDATE users SET language=? WHERE phone=?", (language, phone))
-    if plan:
-        c.execute("UPDATE users SET plan=? WHERE phone=?", (plan, phone))
-    if plan_expires:
-        c.execute("UPDATE users SET plan_expires=? WHERE phone=?", (plan_expires, phone))
-    c.execute("UPDATE users SET last_seen=? WHERE phone=?", (str(datetime.datetime.now()), phone))
-    conn.commit()
-    conn.close()
+    "SPELLING VARIATIONS: If a name spelling is close to a known public figure, answer about that person and note the correct spelling. "
+    "Do not refuse because of spelling.\n\n"
 
-def save_chat(phone, role, message):
-    conn = sqlite3.connect(DB)
-    c = conn.cursor()
-    c.execute("INSERT INTO chats (phone, role, message, timestamp) VALUES (?, ?, ?, ?)", (phone, role, message[:1000], str(datetime.datetime.now())))
-    c.execute("DELETE FROM chats WHERE phone=? AND id NOT IN (SELECT id FROM chats WHERE phone=? ORDER BY id DESC LIMIT 20)", (phone, phone))
-    conn.commit()
-    conn.close()
+    "ANORLD AI:\n"
+    "- Anorld AI - Knows The World, Lives In South Africa.\n"
+    "- A product of PageIT CBC.\n"
+    "- Developed in North West, South Africa.\n\n"
 
-def get_history(phone, limit=5):
-    conn = sqlite3.connect(DB)
-    c = conn.cursor()
-    c.execute("SELECT role, message FROM chats WHERE phone=? ORDER BY id DESC LIMIT ?", (phone, limit))
-    rows = c.fetchall()
-    conn.close()
-    return list(reversed(rows))
+    "SEDFA / SEFA:\n"
+    "- SEDFA means Small Enterprise Development and Finance Agency.\n"
+    "- SEDFA replaced SEFA, Seda and CBDA in October 2024.\n"
+    "- Old name SEFA means Small Enterprise Finance Agency. If user says SEFA, understand they may mean SEDFA now.\n"
+    "- Official website: sedfa.org.za\n"
+    "- Do not give SEDFA phone numbers or office addresses unless they appear in SEARCH RESULTS.\n\n"
 
-def increment_questions(phone, is_code=False):
-    # IMPORTANT: Question counting is now done ONLY in brain.py check_and_use()
-    # - Text + Voice + Upload share ONE total: ZERO 10/day, PRO 50/month, BUSINESS 150/month
-    # - Voice trial 1/day + Upload trial 1/day for ZERO
-    # If we also counted here, 1 question would use 2. So here we ONLY count CODE.
-    # This keeps pricing.py check_code_limit() (2 free code per day) working.
-    if not is_code:
-        return
-    today = datetime.datetime.now().strftime("%Y-%m-%d")
-    month = datetime.datetime.now().strftime("%Y-%m")
-    conn = sqlite3.connect(DB)
-    c = conn.cursor()
-    c.execute("SELECT last_reset, last_month_reset, questions_today, code_today, questions_this_month FROM users WHERE phone=?", (phone,))
-    row = c.fetchone()
-    if not row:
-        conn.close()
-        return
-    last_reset, last_month_reset, q_today, c_today, q_month = row
-    q_today = q_today or 0
-    c_today = c_today or 0
-    q_month = q_month or 0
-    if last_reset != today:
-        c_today = 0
-    c_today = c_today + 1
-    c.execute("UPDATE users SET code_today=?, last_reset=?, last_month_reset=? WHERE phone=?", (c_today, today, month, phone))
-    conn.commit()
-    conn.close()
+    "TREP:\n"
+    "- TREP means Township and Rural Entrepreneurship Programme.\n"
+    "- Never call TREP Technology and Research Enterprise Programme.\n"
+    "- TREP is run by SEDFA for township and rural businesses.\n"
+    "- Enhanced TREP terms reported October 2026: up to R3 million per business, blended finance 60% loan and up to 40% grant, "
+    "5% fixed interest up to R1 million, 8% fixed above R1 million, repayment up to 60 months, moratorium up to 6 months.\n"
+    "- Older TREP terms still appear on some pages: up to R1 million, grant capped at R100,000, 36 months. "
+    "If sources conflict, say sources conflict and tell user to confirm with SEDFA.\n"
+    "- Basic qualifying points: CIPC registered, 100% South African owned, operating in township or rural area, "
+    "SARS registered, business bank account, owner actively involved.\n"
+    "- Priority groups often mentioned: women, youth, persons with disabilities.\n\n"
 
-def create_code(plan):
-    from pricing import generate_code
-    code = generate_code(plan)
-    conn = sqlite3.connect(DB)
-    c = conn.cursor()
-    c.execute("INSERT INTO codes (code, plan, created_at) VALUES (?, ?, ?)", (code, plan, str(datetime.datetime.now())))
-    conn.commit()
-    conn.close()
-    return code
+    "SOUTH AFRICA STABLE FACTS:\n"
+    "- Capital cities: Pretoria is administrative capital, Cape Town is legislative capital, Bloemfontein is judicial capital.\n"
+    "- Currency: South African Rand, ZAR, symbol R.\n"
+    "- Country calling code: +27.\n"
+    "- 9 provinces: Eastern Cape, Free State, Gauteng, KwaZulu-Natal, Limpopo, Mpumalanga, North West, Northern Cape, Western Cape.\n"
+    "- SARS means South African Revenue Service.\n"
+    "- SASSA means South African Social Security Agency.\n"
+    "- CIPC means Companies and Intellectual Property Commission.\n"
+    "- Do not give current SASSA grant amounts, payment dates, tax rates, fuel prices, exchange rates, weather or sports scores from memory. "
+    "Those change. Use SEARCH RESULTS only, or say could not verify.\n\n"
 
-def upgrade_user(phone, code):
-    conn = sqlite3.connect(DB)
-    c = conn.cursor()
-    c.execute("SELECT plan FROM codes WHERE code=? AND used_by IS NULL", (code,))
-    row = c.fetchone()
-    if not row:
-        conn.close()
-        return False, None
-    plan = row[0]
-    month = datetime.datetime.now().strftime("%Y-%m")
-    expires = (datetime.datetime.now() + datetime.timedelta(days=30)).isoformat()
-    c.execute("UPDATE codes SET used_by=? WHERE code=?", (phone, code))
-    c.execute("UPDATE users SET plan=?, plan_expires=?, questions_today=0, code_today=0, questions_this_month=0, last_month_reset=? WHERE phone=?", (plan, expires, month, phone))
-    conn.commit()
-    conn.close()
-    return True, plan
+    "ACCURACY:\n"
+    "- If a fact is not in VERIFIED FACTS or SEARCH RESULTS, do not invent it.\n"
+    "- For people, companies, prices, dates and deadlines worldwide, prefer SEARCH RESULTS with citations.\n"
+    "- If unsure, say: I could not verify that from available sources.\n"
+)
 
-def forget_user(phone):
-    conn = sqlite3.connect(DB)
-    c = conn.cursor()
-    c.execute("DELETE FROM users WHERE phone=?", (phone,))
-    c.execute("DELETE FROM chats WHERE phone=?", (phone,))
-    conn.commit()
-    conn.close()
-    try:
-        if os.path.exists(USAGE_FILE):
-            with open(USAGE_FILE, "r") as f:
-                data = json.load(f)
-            key = _hash_phone(phone)
-            if key in data:
-                del data[key]
-                with open(USAGE_FILE, "w") as f:
-                    json.dump(data, f)
-    except Exception as e:
-        print(f"Forget usage clear failed: {e}")
-    return "Done. I forgot you, as requested. Type Hi to start again."
-
-init_memory()
+def get_facts_text():
+    return FACTS_TEXT
