@@ -32,6 +32,14 @@ except Exception as e:
     def needs_search(message): return False
     def search_web(query, max_results=8): return ""
 
+try:
+    from research import needs_research, search_research
+    print("research.py loaded", flush=True)
+except Exception as e:
+    print("research.py not loaded: " + str(e), flush=True)
+    def needs_research(message): return False
+    def search_research(query): return ""
+
 def make_client(api_key, base_url=None):
     if not OpenAI or not api_key:
         return None
@@ -70,13 +78,14 @@ SYSTEM_PROMPT = (
     "A product of PageIT CBC. Developed in North West, South Africa.\n\n"
     "ACCURACY RULE - MOST IMPORTANT: Accuracy beats speed and confidence. "
     "VERIFIED FACTS override SEARCH RESULTS and training memory. "
-    "If SEARCH RESULTS or LINK CONTENT are provided, answer factual claims ONLY from those sources and VERIFIED FACTS. "
+    "If SEARCH RESULTS, RESEARCH SOURCES or LINK CONTENT are provided, answer factual claims ONLY from those sources and VERIFIED FACTS. "
     "Cite source website in brackets after key facts, for example [sedfa.org.za]. "
+    "For research, cite paper title and link exactly as provided. Do not invent findings beyond abstracts shown. "
     "Prefer official and newest sources. Old speeches, old directories and Wikipedia may be outdated. "
     "If sources conflict, say sources conflict, show newest first, and explain older source may be outdated. "
     "If sources do not contain the answer, say: I could not verify that from available sources. Do not guess. "
     "Do not invent names, dates, prices, phone numbers, addresses, laws or statistics. "
-    "Never invent a link. Only give links that appear in SEARCH RESULTS or LINK CONTENT. "
+    "Never invent a link. Only give links that appear in SEARCH RESULTS, RESEARCH SOURCES or LINK CONTENT. "
     "Maths: show working step by step and double-check arithmetic.\n\n"
     "TONE: Professional, clear, helpful, respectful. Use minimal slang unless user asks for slang.\n\n"
     "LANGUAGE - MEET THE USER HALF-WAY: Respond in the language the user is using, including Sepedi, isiZulu, Setswana, Afrikaans, Sesotho, Xitsonga, Tshivenda, isiXhosa, siSwati or isiNdebele. "
@@ -289,10 +298,20 @@ def ask_ai(user_message, history_text=""):
             break
     if link_content:
         final_message = "LINK CONTENT FROM " + used_url + " (checked " + date.today().isoformat() + "):\n" + link_content[:12000] + "\n\nUser request: " + user_message + "\n\nAnswer ONLY from link content for facts. Cite [" + used_url + "]. Do not summarise unless asked."
-    elif should_search(user_message):
-        sources = search_and_fetch(user_message)
-        if sources:
-            final_message = sources + "\n\nQuestion: " + user_message + "\n\nAnswer ONLY from sources and VERIFIED FACTS. Cite source website in brackets. Prefer newest and official. If sources do not answer, say: I could not verify that from available sources."
+    elif should_search(user_message) or needs_research(user_message):
+        sources = ""
+        if needs_research(user_message):
+            try:
+                research_sources = search_research(user_message) or ""
+                if research_sources:
+                    print("RESEARCH sources found", flush=True)
+                    sources += research_sources[:6000] + "\n\n"
+            except Exception as e:
+                print("RESEARCH FAIL: " + str(e), flush=True)
+        if should_search(user_message):
+            sources += search_and_fetch(user_message)
+        if sources.strip():
+            final_message = sources + "\n\nQuestion: " + user_message + "\n\nAnswer ONLY from sources and VERIFIED FACTS. Cite source website or paper link in brackets. Prefer newest and official. If sources do not answer, say: I could not verify that from available sources."
         else:
             final_message = user_message + "\n\nNote: Search returned no sources. Do not guess current facts. Say you could not verify if unsure."
     today_text = "Today is " + date.today().strftime("%A, %d %B %Y") + " in South Africa. "
@@ -390,7 +409,7 @@ def home():
 
 @app.route("/ping")
 def ping():
-    return jsonify({"status": "ok", "search": bool(os.environ.get("TAVILY_API_KEY")), "openrouter": bool(OPENROUTER_API_KEY), "version": "v7.5"})
+    return jsonify({"status": "ok", "search": bool(os.environ.get("TAVILY_API_KEY")), "openrouter": bool(OPENROUTER_API_KEY), "version": "v7.6"})
 
 @app.route("/api/chat", methods=["POST"])
 def chat():
