@@ -54,6 +54,12 @@ header{background:var(--grad);padding:12px 14px;position:sticky;top:0;z-index:30
 .docsub{font-size:12px;color:#5B7A8D}
 .docbtns{display:flex;gap:8px;margin-top:10px}
 .docbtns button{flex:1;padding:11px;border:none;border-radius:10px;background:var(--grad);color:#fff;font-weight:bold;cursor:pointer}
+.codebox{background:#0b1220;color:#e5e7eb;border-radius:12px;margin:10px 0;overflow:hidden;border:1px solid #1f2937}
+.codehead{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:#111827;color:#fff;font-size:12px;font-weight:bold}
+.codehead button{background:#fff;color:#0E7CC4;border:none;border-radius:8px;padding:6px 10px;font-weight:bold;cursor:pointer}
+.codebox summary{cursor:pointer;padding:10px;font-weight:bold;color:#7dd3fc}
+.codebox pre{margin:0;padding:12px;overflow-x:auto;white-space:pre;font-size:12.5px;line-height:1.5}
+.codebox code{background:transparent!important;color:#e5e7eb!important;padding:0!important}
 .msg-actions{display:flex;gap:6px;margin-top:10px;flex-wrap:nowrap}
 .msg-actions button{width:36px;height:36px;flex:0 0 36px;border:1px solid #D7EAF6;background:#fff;border-radius:50%;cursor:pointer;color:#5B7A8D;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.08);padding:0}
 .msg-actions button svg{width:18px;height:18px}
@@ -123,7 +129,7 @@ header{background:var(--grad);padding:12px 14px;position:sticky;top:0;z-index:30
 <script>
 let phone=sessionStorage.getItem('anorld_phone')||sessionStorage.getItem('anorld_guest_id')||'';
 let isLoggedIn=!!sessionStorage.getItem('anorld_logged_in');
-let pendingFile=null,pendingFileName="",lastQ="",lastA="",mediaRecorder=null,audioChunks=[],isRecording=false,chatHistory=[],realPhone='';
+let pendingFile=null,pendingFileName="",lastQ="",lastA="",mediaRecorder=null,audioChunks=[],isRecording=false,chatHistory=[],realPhone='',codeStore=[];
 const HISTORY_KEY='anorld_chat_history_v5';
 const ICONS={
 copy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
@@ -133,8 +139,9 @@ bad:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
 pdf:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 17v-6h2a2 2 0 0 1 0 4H9"/></svg>',
 word:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M8 12l1.5 6L12 12l2.5 6L16 12"/></svg>',
 check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M4 12l5 5L20 6"/></svg>'};
-function formatMessage(text){
-  let html=String(text||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+function escapeHtml(s){return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+function formatInline(text){
+  let html=escapeHtml(text);
   html=html.replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>");
   html=html.replace(/\*([^*\n]+)\*/g,"<em>$1</em>");
   html=html.replace(/(^|\n)#{1,3}\s+(.+)/g,"$1<strong>$2</strong>");
@@ -142,6 +149,21 @@ function formatMessage(text){
   html=html.replace(/\n/g,"<br>");
   return html;
 }
+function formatMessage(text){
+  const parts=String(text||"").split(/```(\w+)?\n?([\s\S]*?)```/g);
+  let html="";
+  for(let i=0;i<parts.length;i+=3){
+    if(parts[i])html+=formatInline(parts[i]);
+    if(i+2<parts.length){
+      const lang=parts[i+1]||"code";
+      const code=parts[i+2]||"";
+      const id=codeStore.push(code)-1;
+      html+='<details class="codebox"><summary>View code • '+escapeHtml(lang)+'</summary><div class="codehead"><span>'+escapeHtml(lang)+'</span><button type="button" onclick="copyCode('+id+',this)">Copy</button></div><pre><code>'+escapeHtml(code)+'</code></pre></details>';
+    }
+  }
+  return html;
+}
+function copyCode(id,btn){copyText(codeStore[id]||"",btn);btn.textContent="Copied";setTimeout(()=>btn.textContent="Copy",1200);}
 function toggleDrawer(open){document.getElementById('drawer').classList.toggle('open',open);document.getElementById('overlay').style.display=open?'block':'none';updateDrawer();if(open)refreshLeft();}
 function updateDrawer(){const guest=!phone||phone.startsWith('guest-');document.getElementById('drawerUser').textContent=(guest?'Guest':'User ID: ')+maskPhone(phone);document.getElementById('planBadge').textContent='FREE PLAN';}
 function setLeft(left){document.getElementById('left').textContent='Questions left today: '+left+' / 10 • Your ID: '+maskPhone(phone);document.getElementById('drawerLeft').textContent='Questions left today: '+left+' / 10';updateDrawer();}
@@ -149,7 +171,7 @@ async function refreshLeft(){try{const r=await fetch('/api/usage',{method:'POST'
 function quickSend(text){toggleDrawer(false);document.getElementById('msgInput').value=text;if(text.endsWith(': ')){document.getElementById('msgInput').focus();return;}sendChat();}
 function saveHistory(){try{localStorage.setItem(HISTORY_KEY,JSON.stringify(chatHistory.slice(-100)));}catch(e){}}
 function loadHistory(){try{chatHistory=JSON.parse(localStorage.getItem(HISTORY_KEY)||'[]')||[];}catch(e){chatHistory=[];}}
-function renderHistory(){document.getElementById('chat').innerHTML='';chatHistory.forEach(m=>{if(m.doc)renderDoc(m.doc,false);else renderMsg(m.text,m.who,false);});window.scrollTo(0,document.body.scrollHeight);}
+function renderHistory(){document.getElementById('chat').innerHTML='';codeStore=[];chatHistory.forEach(m=>{if(m.doc)renderDoc(m.doc,false);else renderMsg(m.text,m.who,false);});window.scrollTo(0,document.body.scrollHeight);}
 function maskPhone(p){if(!p)return'Guest';if(p.startsWith('guest-'))return'Guest **** ****';const c=p.replace(/[^0-9+]/g,'');return c.length>=3?c.slice(0,3)+' **** ****':'+27 **** ****';}
 function isValidSA(d){return /^27[6-8][0-9]{8}$/.test(d);}
 function onPhoneInput(){
@@ -186,7 +208,7 @@ function sendCode(){
 function verifyCode(){onCodeInput();if(document.getElementById('codeInput').value.trim()!=='123456'){document.getElementById('loginMsg').textContent='Wrong code. Demo code is 123456.';document.getElementById('loginMsg').style.color='#dc2626';return;}sessionStorage.setItem('anorld_logged_in','1');sessionStorage.setItem('anorld_phone',phone);isLoggedIn=true;hideLogin();clearLoginBox();addMsg('Welcome back. You are logged in as +27 **** ****\n\nAsk me anything, upload a file, or tap the microphone to talk.','ai');}
 function continueAsGuest(){if(!phone||phone.startsWith('+')){phone='guest-'+Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);sessionStorage.setItem('anorld_guest_id',phone);}sessionStorage.setItem('anorld_logged_in','guest');hideLogin();clearLoginBox();addMsg('Hello. I am **Anorld AI** - Knows The World, Lives In South Africa.\n\nYou are continuing as Guest ('+maskPhone(phone)+'). Ask me anything, upload a file, or tap the microphone to talk.\n\nType **MY DATA** to see what I store. Type **DELETE ME** to delete it all.','ai');}
 function logout(){toggleDrawer(false);sessionStorage.removeItem('anorld_logged_in');sessionStorage.removeItem('anorld_phone');showLogin();}
-function copyText(text,btn){const done=()=>{const old=btn.innerHTML;btn.innerHTML=ICONS.check;setTimeout(()=>btn.innerHTML=old,1200);};if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(done).catch(()=>fallbackCopy(text,done));}else fallbackCopy(text,done);}
+function copyText(text,btn){const done=()=>{if(btn&&btn.textContent!=='Copy'&&btn.textContent!=='Copied'){const old=btn.innerHTML;btn.innerHTML=ICONS.check;setTimeout(()=>btn.innerHTML=old,1200);}};if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(done).catch(()=>fallbackCopy(text,done));}else fallbackCopy(text,done);}
 function fallbackCopy(text,done){const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done();}catch(e){alert('Long-press to copy');}ta.remove();}
 function shareText(text){if(navigator.share){navigator.share({title:'Anorld AI',text:text}).catch(()=>{});}}
 function copyWholeChat(btn){if(!chatHistory.length){alert('No chat yet to copy.');return;}let full="ANORLD AI - Knows The World, Lives In South Africa\nA product of PageIT CBC\n---\n\n";chatHistory.forEach(m=>{full+=(m.who==='me'?"YOU: ":"ANORLD: ")+m.text+"\n\n";});copyText(full+"---\nCopied from Anorld AI",btn);}
