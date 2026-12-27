@@ -82,6 +82,10 @@ SYSTEM_PROMPT = (
     "Do not use tables. Do not use # headings. "
     "No unnecessary slang. No unnecessary emojis. Be direct. "
     "If you do not know something, say so clearly and suggest the next step.\n\n"
+    "CODE RULE: If user asks for code, HTML, CSS, JavaScript, Python, SQL or a script, put the code inside a fenced code block with language name. "
+    "Example format: three backticks, then python, newline, code, newline, three backticks. "
+    "Use correct language: python, html, css, javascript, sql, bash. "
+    "Keep explanation short outside the code block. Never put code as plain text. Never remove backticks.\n\n"
     "DOCUMENT RULE: Never say you are unable to generate documents. Never say you cannot share documents. "
     "If asked to generate a document, letter, CV, summary, guide or checklist, generate it with a title, headings, steps and checklist where helpful. "
     "Do not summarise a website or document unless the user explicitly asks to summarise, shorten or explain simply.\n\n"
@@ -115,7 +119,8 @@ SYSTEM_PROMPT = (
 )
 
 def clean_text(text):
-    text = re.sub(r"\*\*(.+?)\*\*", r"\1", str(text or ""))
+    text = re.sub(r"```\w*\n?", "", str(text or ""))
+    text = re.sub(r"\*\*(.+?)\*\*", r"\1", text)
     text = re.sub(r"\*([^*\n]+)\*", r"\1", text)
     text = re.sub(r"(?m)^#{1,3}\s+", "", text)
     text = text.replace("`", "")
@@ -211,6 +216,8 @@ def fetch_url_text(url):
 
 def is_document_request(message):
     low = message.lower()
+    if any(w in low for w in ["code", "python", "html", "css", "javascript", "script", "sql"]):
+        return False
     wants_doc = any(w in low for w in ["generate", "create", "make me", "document", "download", "pdf", "word doc", "drop it", "send it"])
     topic = any(w in low for w in ["document", "pdf", "download", "link", "guideline", "form", "funding", "trep", "sedfa", "sefa", "sassa", "cv", "letter", "business plan", "for me"])
     return wants_doc and topic
@@ -229,7 +236,7 @@ def make_filename(title):
 
 def try_one_provider(client, model, messages, provider_name):
     print("AI TRY " + provider_name + " (" + model + ")", flush=True)
-    resp = client.chat.completions.create(model=model, messages=messages, temperature=0.2, max_tokens=1200, timeout=20.0)
+    resp = client.chat.completions.create(model=model, messages=messages, temperature=0.2, max_tokens=2000, timeout=25.0)
     text = resp.choices[0].message.content.strip()
     print("AI OK via " + provider_name + " (" + model + ")", flush=True)
     return text
