@@ -1,12 +1,12 @@
-# app.py - Anorld AI v3.0 - Entry point only
+# app.py - Anorld AI v3.1 - Entry point only
 # All chat/upload/voice/document logic lives in brain.py
+# Admin reads same DB as brain: Neon Postgres if DATABASE_URL set
 import os
-import sqlite3
 import html as html_lib
-from datetime import datetime, date
+from datetime import date
 from flask import request, jsonify, send_from_directory
 
-from brain import app, get_db
+from brain import app, get_db, DB_TYPE
 
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
 
@@ -37,7 +37,7 @@ def admin_download_chats():
             {"phone_hash": r[0][:8] + "****", "role": r[1], "content": r[2], "time": r[3]}
             for r in rows
         ]
-        return jsonify({"app": "Anorld AI - A product of PageIT CBC", "chats": chats})
+        return jsonify({"app": "Anorld AI - A product of PageIT CBC", "db": DB_TYPE, "chats": chats})
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
@@ -57,6 +57,7 @@ def admin():
     today = date.today().isoformat()
     chats = []
     feedback_items = []
+    db_error = ""
     try:
         conn = get_db()
         chats = conn.execute(
@@ -67,7 +68,8 @@ def admin():
         ).fetchall()
         conn.close()
     except Exception as e:
-        print("admin db error: " + str(e), flush=True)
+        db_error = str(e)
+        print("admin db error: " + db_error, flush=True)
 
     questions_today = sum(1 for c in chats if c[1] == "user" and str(c[3])[:10] == today)
     users_today = len(set(c[0] for c in chats if str(c[3])[:10] == today))
@@ -85,12 +87,14 @@ def admin():
         )
 
     key = html_lib.escape(request.args.get("key", ""))
+    error_html = "<p style='color:red'><b>DB ERROR:</b> " + html_lib.escape(db_error) + "</p>" if db_error else ""
     return (
         "<!DOCTYPE html><html><head><meta name='viewport' content='width=device-width, initial-scale=1'>"
         "<title>Anorld Pulse - Admin</title></head>"
         "<body style='font-family:Arial;background:#fff;padding:16px;color:#0E7CC4'>"
         "<h2>Anorld Pulse</h2>"
-        "<p><b>Knows The World, Lives In South Africa</b> - A product of PageIT CBC - Today: " + today + "</p>"
+        "<p><b>Knows The World, Lives In South Africa</b> - A product of PageIT CBC - Today: " + today + " - DB: <b>" + DB_TYPE + "</b></p>"
+        + error_html +
         "<a href='/admin/download-chats?key=" + key + "' style='display:inline-block;background:#0E7CC4;color:#fff;padding:12px 18px;border-radius:12px;text-decoration:none;font-weight:bold'>Download Chats JSON</a>"
         "<h3>TODAY</h3><p>Questions: <b>" + str(questions_today) + "</b> - Users: <b>" + str(users_today) + "</b></p>"
         "<p>Good: <b>" + str(good) + "</b> - Bad: <b>" + str(bad) + "</b> - Total messages: <b>" + str(len(chats)) + "</b></p>"
