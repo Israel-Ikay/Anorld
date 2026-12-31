@@ -72,6 +72,9 @@ app = Flask(__name__)
 CORS(app)
 DB = "anorld.db"
 DAILY_LIMIT = 10
+DATABASE_URL = os.environ.get("DATABASE_URL", "").replace("channel_binding=require", "channel_binding=prefer")
+DB_TYPE = "postgres" if DATABASE_URL else "sqlite"
+print("DB: " + DB_TYPE, flush=True)
 
 SYSTEM_PROMPT = (
     "You are Anorld AI - Knows The World, Lives In South Africa. "
@@ -115,11 +118,36 @@ def clean_text(text):
     text = text.replace("`", "")
     return text
 
+class DBConn:
+    def __init__(self):
+        if DB_TYPE == "postgres":
+            import psycopg
+            self.conn = psycopg.connect(DATABASE_URL)
+            self.pg = True
+        else:
+            self.conn = sqlite3.connect(DB)
+            self.pg = False
+    def execute(self, sql, params=()):
+        if self.pg:
+            cur = self.conn.cursor()
+            cur.execute(sql.replace("?", "%s"), params)
+            return cur
+        return self.conn.execute(sql, params)
+    def commit(self):
+        self.conn.commit()
+    def close(self):
+        self.conn.close()
+
 def get_db():
-    conn = sqlite3.connect(DB)
-    conn.execute("CREATE TABLE IF NOT EXISTS chats (id INTEGER PRIMARY KEY AUTOINCREMENT, phone_hash TEXT, role TEXT, content TEXT, created_at TEXT)")
-    conn.execute("CREATE TABLE IF NOT EXISTS feedback (id INTEGER PRIMARY KEY AUTOINCREMENT, phone_hash TEXT, question TEXT, answer TEXT, feedback TEXT, created_at TEXT)")
-    conn.execute("CREATE TABLE IF NOT EXISTS usage (phone_hash TEXT, day TEXT, count INTEGER, PRIMARY KEY (phone_hash, day))")
+    conn = DBConn()
+    if conn.pg:
+        conn.execute("CREATE TABLE IF NOT EXISTS chats (id SERIAL PRIMARY KEY, phone_hash TEXT, role TEXT, content TEXT, created_at TEXT)")
+        conn.execute("CREATE TABLE IF NOT EXISTS feedback (id SERIAL PRIMARY KEY, phone_hash TEXT, question TEXT, answer TEXT, feedback TEXT, created_at TEXT)")
+        conn.execute("CREATE TABLE IF NOT EXISTS usage (phone_hash TEXT, day TEXT, count INTEGER, PRIMARY KEY (phone_hash, day))")
+    else:
+        conn.execute("CREATE TABLE IF NOT EXISTS chats (id INTEGER PRIMARY KEY AUTOINCREMENT, phone_hash TEXT, role TEXT, content TEXT, created_at TEXT)")
+        conn.execute("CREATE TABLE IF NOT EXISTS feedback (id INTEGER PRIMARY KEY AUTOINCREMENT, phone_hash TEXT, question TEXT, answer TEXT, feedback TEXT, created_at TEXT)")
+        conn.execute("CREATE TABLE IF NOT EXISTS usage (phone_hash TEXT, day TEXT, count INTEGER, PRIMARY KEY (phone_hash, day))")
     conn.commit()
     return conn
 
@@ -163,8 +191,8 @@ def save_chat(phone_hash, role, content):
         conn.execute("INSERT INTO chats (phone_hash, role, content, created_at) VALUES (?,?,?,?)", (phone_hash, role, content, datetime.now().isoformat()))
         conn.commit()
         conn.close()
-    except Exception:
-        pass
+    except Exception as e:
+        print("SAVE CHAT ERROR:", e, flush=True)
 
 def delete_all_data(phone_hash):
     conn = get_db()
@@ -241,7 +269,6 @@ def should_search(message):
     return len(low.split()) >= 3
 
 def expand_followup(message, history_text):
-    # Short follow-up like "Performance wise" -> search previous topic + follow-up
     if len(message.split()) > 4 or not history_text:
         return message
     user_lines = re.findall(r"(?m)^USER:\s*(.+)$", history_text)
@@ -428,7 +455,7 @@ def home():
 
 @app.route("/ping")
 def ping():
-    return jsonify({"status": "ok", "search": bool(os.environ.get("TAVILY_API_KEY")), "openrouter": bool(OPENROUTER_API_KEY), "version": "v7.7"})
+    return jsonify({"status": "ok", "search": bool(os.environ.get("TAVILY_API_KEY")), "openrouter": bool(OPENROUTER_API_KEY), "version": "v7.8", "db": DB_TYPE})
 
 @app.route("/api/chat", methods=["POST"])
 def chat():
