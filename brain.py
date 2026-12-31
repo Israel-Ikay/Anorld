@@ -1,3 +1,4 @@
+# brain.py - Anorld AI v7.9 - psycopg2 Neon
 import os
 import hashlib
 import re
@@ -72,7 +73,8 @@ app = Flask(__name__)
 CORS(app)
 DB = "anorld.db"
 DAILY_LIMIT = 10
-DATABASE_URL = os.environ.get("DATABASE_URL", "").replace("channel_binding=require", "channel_binding=prefer")
+DATABASE_URL = re.sub(r"[?&]channel_binding=[^&]*", "", os.environ.get("DATABASE_URL", ""))
+DATABASE_URL = DATABASE_URL.replace("?&", "?").rstrip("?&")
 DB_TYPE = "postgres" if DATABASE_URL else "sqlite"
 print("DB: " + DB_TYPE, flush=True)
 
@@ -121,8 +123,9 @@ def clean_text(text):
 class DBConn:
     def __init__(self):
         if DB_TYPE == "postgres":
-            import psycopg
-            self.conn = psycopg.connect(DATABASE_URL)
+            import psycopg2
+            self.conn = psycopg2.connect(DATABASE_URL)
+            self.conn.autocommit = True
             self.pg = True
         else:
             self.conn = sqlite3.connect(DB)
@@ -134,7 +137,10 @@ class DBConn:
             return cur
         return self.conn.execute(sql, params)
     def commit(self):
-        self.conn.commit()
+        try:
+            self.conn.commit()
+        except Exception:
+            pass
     def close(self):
         self.conn.close()
 
@@ -455,7 +461,7 @@ def home():
 
 @app.route("/ping")
 def ping():
-    return jsonify({"status": "ok", "search": bool(os.environ.get("TAVILY_API_KEY")), "openrouter": bool(OPENROUTER_API_KEY), "version": "v7.8", "db": DB_TYPE})
+    return jsonify({"status": "ok", "search": bool(os.environ.get("TAVILY_API_KEY")), "openrouter": bool(OPENROUTER_API_KEY), "version": "v7.9", "db": DB_TYPE})
 
 @app.route("/api/chat", methods=["POST"])
 def chat():
